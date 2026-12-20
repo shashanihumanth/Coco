@@ -1,0 +1,3 @@
+# One SvelteKit process with a pure domain layer and JSON endpoints
+
+Coco is a single SvelteKit app (adapter-node) in one Node process: server `load` functions read SQLite through thin Drizzle repositories, and every mutation is a Zod-validated `+server.ts` JSON endpoint running in a transaction over pure TypeScript domain modules. Explicit JSON endpoints were chosen over SvelteKit form actions because drag-and-drop, keyboard shortcuts, and the command palette all need programmatic mutations; case-insensitive SQL substring search replaces FTS5 because the dataset is small and single-user. Migrations run on startup after the daily backup, and the process binds to loopback only.
