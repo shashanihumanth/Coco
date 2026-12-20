@@ -325,16 +325,16 @@ test('quick-add in Today defaults the due date to today, and editing the due dat
 	await page.keyboard.press('n');
 	await expect(quickAdd(page)).toBeVisible();
 	await expect(quickAdd(page).getByText('Due Today by default')).toBeVisible();
-	await titleInput(page).fill('Captured in Today');
+	await titleInput(page).fill('Captured in view');
 	await titleInput(page).press('Enter');
 
-	await expect(row(page, 'Captured in Today')).toBeVisible();
+	await expect(row(page, 'Captured in view')).toBeVisible();
 	await expect(page.locator('.view-count')).toHaveText('1 open');
 	await expect(titleInput(page)).toHaveValue('');
 	await expect(titleInput(page)).toBeFocused();
 	await titleInput(page).press('Escape');
 
-	await openTask(page, 'Captured in Today');
+	await openTask(page, 'Captured in view');
 	const dueDate = detail(page).getByLabel('Due date');
 	await expect(dueDate).toHaveValue(localDate(0));
 
@@ -345,9 +345,9 @@ test('quick-add in Today defaults the due date to today, and editing the due dat
 
 	await page.getByRole('link', { name: 'Upcoming' }).click();
 	await expect(page.getByRole('heading', { level: 1, name: 'Upcoming' })).toBeVisible();
-	await expect(row(page, 'Captured in Today')).toContainText('Tomorrow');
+	await expect(row(page, 'Captured in view')).toContainText('Tomorrow');
 
-	await openTask(page, 'Captured in Today');
+	await openTask(page, 'Captured in view');
 	await patchWhile(page, () =>
 		detail(page).getByRole('button', { name: 'Clear due date' }).click()
 	);
@@ -355,8 +355,8 @@ test('quick-add in Today defaults the due date to today, and editing the due dat
 
 	await page.getByRole('link', { name: 'All Tasks' }).click();
 	await expect(page.getByRole('heading', { level: 1, name: 'All Tasks' })).toBeVisible();
-	await expect(row(page, 'Captured in Today')).toBeVisible();
-	await expect(row(page, 'Captured in Today').locator('.task-due')).toHaveCount(0);
+	await expect(row(page, 'Captured in view')).toBeVisible();
+	await expect(row(page, 'Captured in view').locator('.task-due')).toHaveCount(0);
 });
 
 test('last-viewed view is restored on launch, with first launch falling back to the Inbox', async ({

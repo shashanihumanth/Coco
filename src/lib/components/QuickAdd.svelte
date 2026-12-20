@@ -1,14 +1,18 @@
 <script lang="ts">
-	import { CircleAlert } from '@lucide/svelte';
+	import { CalendarDays, CircleAlert, X } from '@lucide/svelte';
+	import { formatDueDateLabel } from '#lib/domain/due-date';
 
 	interface Props {
 		title?: string;
 		error?: string | null;
 		saving?: boolean;
 		defaultLabel?: string | null;
+		parsedDueDate?: string | null;
+		parsedDueTime?: string | null;
 		onSubmit?: () => void;
 		onClose?: () => void;
 		onDraftChange?: () => void;
+		onRemoveParsedDue?: () => void;
 		input?: HTMLInputElement | undefined;
 	}
 
@@ -17,11 +21,18 @@
 		error = null,
 		saving = false,
 		defaultLabel = null,
+		parsedDueDate = null,
+		parsedDueTime = null,
 		onSubmit = () => {},
 		onClose = () => {},
 		onDraftChange = () => {},
+		onRemoveParsedDue = () => {},
 		input = $bindable()
 	}: Props = $props();
+
+	const dueLabel = $derived(
+		parsedDueDate ? formatDueDateLabel(parsedDueDate, parsedDueTime, new Date()) : ''
+	);
 
 	function handleKeydown(event: KeyboardEvent) {
 		if (event.key === 'Escape') {
@@ -59,6 +70,23 @@
 			{saving ? 'Saving…' : 'Add Task'}
 		</button>
 	</div>
+
+	{#if parsedDueDate}
+		<div class="quick-add-chips" aria-label="Parsed due date">
+			<span class="due-chip">
+				<CalendarDays size={14} aria-hidden="true" />
+				<span class="due-chip-label">{dueLabel}</span>
+				<button
+					type="button"
+					class="due-chip-remove"
+					aria-label="Remove due date"
+					onclick={onRemoveParsedDue}
+				>
+					<X size={14} aria-hidden="true" />
+				</button>
+			</span>
+		</div>
+	{/if}
 
 	{#if error}
 		<p class="quick-add-error" id="quick-add-error" role="alert">
@@ -170,6 +198,49 @@
 		font-weight: 500;
 	}
 
+	.quick-add-chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+
+	.due-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		min-height: 30px;
+		padding: 1px 3px 1px 10px;
+		border: 1px solid color-mix(in srgb, var(--terracotta) 32%, var(--rule));
+		border-radius: 999px;
+		background-color: var(--terracotta-soft);
+		color: var(--terracotta-deep);
+		font-size: 0.8125rem;
+		font-weight: 500;
+		line-height: 1.2;
+	}
+
+	.due-chip-label {
+		white-space: nowrap;
+	}
+
+	.due-chip-remove {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 24px;
+		height: 24px;
+		padding: 0;
+		border: none;
+		border-radius: 999px;
+		background-color: transparent;
+		color: inherit;
+		transition: background-color var(--motion-fast) var(--ease-out);
+	}
+
+	.due-chip-remove:hover {
+		background-color: color-mix(in srgb, var(--terracotta) 16%, transparent);
+	}
+
 	@media (max-width: 480px) {
 		.quick-add-row {
 			flex-wrap: wrap;
@@ -177,6 +248,17 @@
 
 		.add-button {
 			flex: 1;
+		}
+	}
+
+	@media (max-width: 767px) {
+		.due-chip {
+			min-height: 36px;
+		}
+
+		.due-chip-remove {
+			width: 32px;
+			height: 32px;
 		}
 	}
 </style>
