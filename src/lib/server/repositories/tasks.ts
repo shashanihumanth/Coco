@@ -1,6 +1,7 @@
-import { and, asc, desc, eq, isNotNull, isNull, max } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, max } from 'drizzle-orm';
 import type { CocoDatabase } from '../db/connection';
-import { tasks } from '../db/schema';
+import { checklistItems, tasks } from '../db/schema';
+import { validateChecklistText } from '#lib/domain/checklist';
 import { normalizeTaskTitle, validateTaskTitle } from '#lib/domain/task-title';
 
 export type Priority = 'none' | 'low' | 'medium' | 'high';
@@ -14,6 +15,16 @@ export interface TaskRecord {
 	dueDate: string | null;
 	dueTime: string | null;
 	completedAt: string | null;
+	position: number;
+	createdAt: string;
+	checklist: ChecklistItemRecord[];
+}
+
+export interface ChecklistItemRecord {
+	id: number;
+	taskId: number;
+	text: string;
+	done: boolean;
 	position: number;
 	createdAt: string;
 }
@@ -32,6 +43,15 @@ const taskColumns = {
 	completedAt: tasks.completedAt,
 	position: tasks.position,
 	createdAt: tasks.createdAt
+};
+
+const checklistColumns = {
+	id: checklistItems.id,
+	taskId: checklistItems.taskId,
+	text: checklistItems.text,
+	done: checklistItems.done,
+	position: checklistItems.position,
+	createdAt: checklistItems.createdAt
 };
 
 export interface CreateInboxTaskInput {
@@ -79,26 +99,80 @@ export class TaskValidationError extends Error {
 	}
 }
 
+export class ChecklistItemNotFoundError extends Error {
+	constructor(message = 'That checklist item could not be found.') {
+		super(message);
+		this.name = 'ChecklistItemNotFoundError';
+	}
+}
+
+export class ChecklistValidationError extends Error {
+	field: string;
+
+	constructor(message: string, field = 'text') {
+		super(message);
+		this.name = 'ChecklistValidationError';
+		this.field = field;
+	}
+}
+
+export function listChecklistItems(db: CocoDatabase, taskId: number): ChecklistItemRecord[] {
+	return db
+		.select(checklistColumns)
+		.from(checklistItems)
+		.where(eq(checklistItems.taskId, taskId))
+		.orderBy(asc(checklistItems.position), asc(checklistItems.id))
+		.all();
+}
+
+function attachChecklists(
+	db: CocoDatabase,
+	records: Array<Omit<TaskRecord, 'checklist'>>
+): TaskRecord[] {
+	if (records.length === 0) return [];
+	const items = db
+		.select(checklistColumns)
+		.from(checklistItems)
+		.where(
+			inArray(
+				checklistItems.taskId,
+				records.map((record) => record.id)
+			)
+		)
+		.orderBy(asc(checklistItems.taskId), asc(checklistItems.position), asc(checklistItems.id))
+		.all();
+	const byTask = new Map<number, ChecklistItemRecord[]>();
+	for (const item of items) {
+		const list = byTask.get(item.taskId);
+		if (list) list.push(item);
+		else byTask.set(item.taskId, [item]);
+	}
+	return records.map((record) => ({ ...record, checklist: byTask.get(record.id) ?? [] }));
+}
+
 export function getTask(db: CocoDatabase, id: number): TaskRecord | null {
-	return db.select(taskColumns).from(tasks).where(eq(tasks.id, id)).get() ?? null;
+	const task = db.select(taskColumns).from(tasks).where(eq(tasks.id, id)).get();
+	return task ? attachChecklists(db, [task])[0] : null;
 }
 
 export function listInboxTasks(db: CocoDatabase): InboxTask[] {
-	return db
+	const rows = db
 		.select(taskColumns)
 		.from(tasks)
 		.where(and(isNull(tasks.projectId), isNull(tasks.completedAt)))
 		.orderBy(asc(tasks.position), asc(tasks.id))
 		.all();
+	return attachChecklists(db, rows);
 }
 
 export function listCompletedTasks(db: CocoDatabase): TaskRecord[] {
-	return db
+	const rows = db
 		.select(taskColumns)
 		.from(tasks)
 		.where(isNotNull(tasks.completedAt))
 		.orderBy(desc(tasks.completedAt), desc(tasks.id))
 		.all();
+	return attachChecklists(db, rows);
 }
 
 /**
@@ -132,7 +206,7 @@ export function createInboxTask(db: CocoDatabase, input: CreateInboxTaskInput): 
 			.returning(taskColumns)
 			.get();
 
-		return inserted;
+		return { ...inserted, checklist: [] };
 	});
 }
 
@@ -141,7 +215,7 @@ export function createInboxTask(db: CocoDatabase, input: CreateInboxTaskInput): 
  * until they are reopened.
  */
 export function updateTask(db: CocoDatabase, id: number, input: UpdateTaskInput): TaskRecord {
-	return db.transaction((tx) => {
+	const updated = db.transaction((tx) => {
 		const existing = tx.select(taskColumns).from(tasks).where(eq(tasks.id, id)).get();
 		if (!existing) throw new TaskNotFoundError();
 		if (existing.completedAt !== null) throw new TaskReadOnlyError();
@@ -168,13 +242,14 @@ export function updateTask(db: CocoDatabase, id: number, input: UpdateTaskInput)
 		if (!updated) throw new TaskNotFoundError();
 		return updated;
 	});
+	return { ...updated, checklist: listChecklistItems(db, id) };
 }
 
 /**
  * Mark an open Task Completed. It leaves active views and moves to Completed.
  */
 export function completeTask(db: CocoDatabase, id: number, input: LifecycleClock = {}): TaskRecord {
-	return db.transaction((tx) => {
+	const updated = db.transaction((tx) => {
 		const existing = tx.select(taskColumns).from(tasks).where(eq(tasks.id, id)).get();
 		if (!existing) throw new TaskNotFoundError();
 		if (existing.completedAt !== null) {
@@ -191,6 +266,7 @@ export function completeTask(db: CocoDatabase, id: number, input: LifecycleClock
 		if (!updated) throw new TaskNotFoundError();
 		return updated;
 	});
+	return { ...updated, checklist: listChecklistItems(db, id) };
 }
 
 /**
@@ -198,7 +274,7 @@ export function completeTask(db: CocoDatabase, id: number, input: LifecycleClock
  * Inbox (or its Project's manual order).
  */
 export function reopenTask(db: CocoDatabase, id: number): TaskRecord {
-	return db.transaction((tx) => {
+	const updated = db.transaction((tx) => {
 		const existing = tx.select(taskColumns).from(tasks).where(eq(tasks.id, id)).get();
 		if (!existing) throw new TaskNotFoundError();
 		if (existing.completedAt === null) {
@@ -227,6 +303,7 @@ export function reopenTask(db: CocoDatabase, id: number): TaskRecord {
 		if (!updated) throw new TaskNotFoundError();
 		return updated;
 	});
+	return { ...updated, checklist: listChecklistItems(db, id) };
 }
 
 /**
@@ -237,5 +314,166 @@ export function deleteTask(db: CocoDatabase, id: number): void {
 		const existing = tx.select({ id: tasks.id }).from(tasks).where(eq(tasks.id, id)).get();
 		if (!existing) throw new TaskNotFoundError();
 		tx.delete(tasks).where(eq(tasks.id, id)).run();
+	});
+}
+
+function assertEditableTask(
+	tx: Pick<CocoDatabase, 'select'>,
+	taskId: number
+): { id: number; completedAt: string | null } {
+	const existing = tx
+		.select({ id: tasks.id, completedAt: tasks.completedAt })
+		.from(tasks)
+		.where(eq(tasks.id, taskId))
+		.get();
+	if (!existing) throw new TaskNotFoundError();
+	if (existing.completedAt !== null) throw new TaskReadOnlyError();
+	return existing;
+}
+
+export interface AddChecklistItemInput {
+	text: string;
+	/** Clock injection point for deterministic tests. */
+	now?: Date;
+}
+
+/** Append an open item to the end of an open Task's checklist. */
+export function addChecklistItem(
+	db: CocoDatabase,
+	taskId: number,
+	input: AddChecklistItemInput
+): ChecklistItemRecord {
+	const validation = validateChecklistText(input.text);
+	if (!validation.ok) throw new ChecklistValidationError(validation.message);
+	const createdAt = (input.now ?? new Date()).toISOString();
+
+	return db.transaction((tx) => {
+		assertEditableTask(tx, taskId);
+		const [last] = tx
+			.select({ position: max(checklistItems.position) })
+			.from(checklistItems)
+			.where(eq(checklistItems.taskId, taskId))
+			.all();
+		return tx
+			.insert(checklistItems)
+			.values({
+				taskId,
+				text: validation.text,
+				done: false,
+				position: (last?.position ?? -1) + 1,
+				createdAt
+			})
+			.returning(checklistColumns)
+			.get();
+	});
+}
+
+export interface UpdateChecklistItemInput {
+	text?: string;
+	done?: boolean;
+}
+
+/** Edit an open checklist item's text or tick state. Ticking never completes the Task. */
+export function updateChecklistItem(
+	db: CocoDatabase,
+	taskId: number,
+	itemId: number,
+	input: UpdateChecklistItemInput
+): ChecklistItemRecord {
+	const changes: Partial<UpdateChecklistItemInput> = {};
+	if (input.text !== undefined) {
+		const validation = validateChecklistText(input.text);
+		if (!validation.ok) throw new ChecklistValidationError(validation.message);
+		changes.text = validation.text;
+	}
+	if (input.done !== undefined) {
+		changes.done = input.done;
+	}
+	if (changes.text === undefined && changes.done === undefined) {
+		throw new ChecklistValidationError('Send text or a done state to update.', 'text');
+	}
+
+	return db.transaction((tx) => {
+		assertEditableTask(tx, taskId);
+		const existing = tx
+			.select(checklistColumns)
+			.from(checklistItems)
+			.where(and(eq(checklistItems.id, itemId), eq(checklistItems.taskId, taskId)))
+			.get();
+		if (!existing) throw new ChecklistItemNotFoundError();
+		if (changes.text === existing.text && changes.done === undefined) return existing;
+		if (changes.text === undefined && changes.done === existing.done) return existing;
+
+		const updated = tx
+			.update(checklistItems)
+			.set(changes)
+			.where(eq(checklistItems.id, itemId))
+			.returning(checklistColumns)
+			.get();
+		if (!updated) throw new ChecklistItemNotFoundError();
+		return updated;
+	});
+}
+
+/** Remove a checklist item and keep the remaining order compact. */
+export function deleteChecklistItem(db: CocoDatabase, taskId: number, itemId: number): void {
+	db.transaction((tx) => {
+		assertEditableTask(tx, taskId);
+		const existing = tx
+			.select({ id: checklistItems.id })
+			.from(checklistItems)
+			.where(and(eq(checklistItems.id, itemId), eq(checklistItems.taskId, taskId)))
+			.get();
+		if (!existing) throw new ChecklistItemNotFoundError();
+
+		tx.delete(checklistItems).where(eq(checklistItems.id, itemId)).run();
+		const remaining = tx
+			.select({ id: checklistItems.id })
+			.from(checklistItems)
+			.where(eq(checklistItems.taskId, taskId))
+			.orderBy(asc(checklistItems.position), asc(checklistItems.id))
+			.all();
+		remaining.forEach((item, index) => {
+			tx.update(checklistItems)
+				.set({ position: index })
+				.where(eq(checklistItems.id, item.id))
+				.run();
+		});
+	});
+}
+
+/** Reorder a Task's checklist so its items match the supplied ids exactly. */
+export function reorderChecklistItems(
+	db: CocoDatabase,
+	taskId: number,
+	orderedIds: number[]
+): ChecklistItemRecord[] {
+	return db.transaction((tx) => {
+		assertEditableTask(tx, taskId);
+		const existing = tx
+			.select(checklistColumns)
+			.from(checklistItems)
+			.where(eq(checklistItems.taskId, taskId))
+			.orderBy(asc(checklistItems.position), asc(checklistItems.id))
+			.all();
+
+		const uniqueIds = new Set(orderedIds);
+		const existingIds = new Set(existing.map((item) => item.id));
+		const matches =
+			uniqueIds.size === orderedIds.length &&
+			orderedIds.length === existing.length &&
+			orderedIds.every((id) => existingIds.has(id));
+		if (!matches) {
+			throw new ChecklistValidationError(
+				'Checklist order must include every item exactly once.',
+				'itemIds'
+			);
+		}
+
+		const byId = new Map(existing.map((item) => [item.id, item]));
+		orderedIds.forEach((id, index) => {
+			tx.update(checklistItems).set({ position: index }).where(eq(checklistItems.id, id)).run();
+		});
+		return orderedIds.map((id, index) => ({ ...byId.get(id)!, position: index }));
 	});
 }

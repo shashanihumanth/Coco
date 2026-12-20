@@ -14,12 +14,15 @@
 	import { formatCompletedAt } from '#lib/domain/format-date';
 	import { renderMarkdown } from '#lib/domain/markdown';
 	import { validateTaskTitle } from '#lib/domain/task-title';
+	import type { ChecklistItemRecord } from '#lib/server/repositories/tasks';
+	import ChecklistSection from './ChecklistSection.svelte';
 
 	interface TaskDetail {
 		id: number;
 		title: string;
 		notes: string;
 		completedAt: string | null;
+		checklist: ChecklistItemRecord[];
 	}
 
 	interface Props {
@@ -286,6 +289,10 @@
 					{/if}
 				</section>
 
+				{#if task.checklist.length > 0}
+					<ChecklistSection taskId={task.id} items={task.checklist} readOnly />
+				{/if}
+
 				<p class="read-only-copy">Completed Tasks are read-only until reopened.</p>
 
 				<div class="detail-actions">
@@ -391,6 +398,8 @@
 						</button>
 					</div>
 				</section>
+
+				<ChecklistSection taskId={task.id} items={task.checklist} />
 
 				<div class="detail-actions">
 					<button

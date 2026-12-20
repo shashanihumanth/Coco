@@ -8,6 +8,7 @@ Coco currently runs as a local web app with a styled three-pane shell, an Inbox 
 
 - Captures Tasks into the Inbox: press `n` or use the **New Task** button, type a title, press Enter to save, and Esc to close. Quick-add stays open so you can capture several Tasks in a row.
 - Opens a selected Task in the detail panel (400px on desktop, full-screen on narrow windows) where you can edit the title and a Markdown note with an edit/preview toggle; note previews render sanitized HTML with raw HTML and scripts stripped.
+- Adds a one-level Checklist to an open Task in the detail panel: add, edit inline, reorder, tick or untick, and delete items. Checklist items stay with the Task, never appear as Task rows, and ticking every item leaves the Task open; Completed Tasks show their checklist read-only until reopened.
 - Completes Tasks, which moves them out of the Inbox into Completed, newest completion first. Completed Tasks are read-only until reopened, and reopening appends them to the end of the Inbox.
 - Permanently deletes a Task only after a confirmation prompt.
 - Serves the built app on `127.0.0.1` only, in one Node process, and opens your browser.
