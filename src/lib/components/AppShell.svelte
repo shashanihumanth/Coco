@@ -7,7 +7,7 @@
 	import AppSidebar from './AppSidebar.svelte';
 
 	interface Props {
-		current: ViewId | 'area' | 'project' | 'tag';
+		current: ViewId | 'area' | 'project' | 'tag' | 'search';
 		currentId?: number;
 		areas?: SidebarAreaView[];
 		currentTagId?: number | null;

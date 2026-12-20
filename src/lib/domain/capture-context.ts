@@ -6,7 +6,7 @@
  */
 
 export type CaptureView =
-	| { kind: 'inbox' | 'today' | 'upcoming' | 'all-tasks' | 'area' | 'completed' | 'tag' }
+	| { kind: 'inbox' | 'today' | 'upcoming' | 'all-tasks' | 'area' | 'completed' | 'tag' | 'search' }
 	| { kind: 'project'; projectId: number };
 
 export interface CaptureDefaults {

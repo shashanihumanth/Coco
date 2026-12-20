@@ -63,7 +63,7 @@ export interface ChecklistItemRecord {
 export type InboxTask = TaskRecord;
 export type CapturedTask = TaskRecord;
 
-const taskColumns = {
+export const taskColumns = {
 	id: tasks.id,
 	projectId: tasks.projectId,
 	title: tasks.title,
@@ -151,7 +151,7 @@ export function listChecklistItems(db: CocoDatabase, taskId: number): ChecklistI
 		.all();
 }
 
-function attachRelations(
+export function attachTaskRelations(
 	db: CocoDatabase,
 	records: Array<Omit<TaskRecord, 'checklist' | 'tags'>>
 ): TaskRecord[] {
@@ -179,7 +179,7 @@ function attachRelations(
 
 export function getTask(db: CocoDatabase, id: number): TaskRecord | null {
 	const task = db.select(taskColumns).from(tasks).where(eq(tasks.id, id)).get();
-	return task ? attachRelations(db, [task])[0] : null;
+	return task ? attachTaskRelations(db, [task])[0] : null;
 }
 
 export function listInboxTasks(db: CocoDatabase): InboxTask[] {
@@ -189,7 +189,7 @@ export function listInboxTasks(db: CocoDatabase): InboxTask[] {
 		.where(and(isNull(tasks.projectId), isNull(tasks.completedAt)))
 		.orderBy(asc(tasks.position), asc(tasks.id))
 		.all();
-	return attachRelations(db, rows);
+	return attachTaskRelations(db, rows);
 }
 
 export function listCompletedTasks(db: CocoDatabase): TaskRecord[] {
@@ -199,7 +199,7 @@ export function listCompletedTasks(db: CocoDatabase): TaskRecord[] {
 		.where(isNotNull(tasks.completedAt))
 		.orderBy(desc(tasks.completedAt), desc(tasks.id))
 		.all();
-	return attachRelations(db, rows);
+	return attachTaskRelations(db, rows);
 }
 
 /** Every open Task, whatever its Project, in a stable order for view filtering. */
@@ -210,7 +210,7 @@ export function listOpenTasks(db: CocoDatabase): TaskRecord[] {
 		.where(isNull(tasks.completedAt))
 		.orderBy(asc(tasks.position), asc(tasks.id))
 		.all();
-	return attachRelations(db, rows);
+	return attachTaskRelations(db, rows);
 }
 
 /** Open Tasks due today or Overdue, sorted by due date then Priority. */
@@ -279,7 +279,7 @@ export function listProjectOpenTasks(db: CocoDatabase, projectId: number): TaskR
 		.where(and(eq(tasks.projectId, projectId), isNull(tasks.completedAt)))
 		.orderBy(asc(tasks.position), asc(tasks.id))
 		.all();
-	return attachRelations(db, rows);
+	return attachTaskRelations(db, rows);
 }
 
 export function listProjectCompletedTasks(db: CocoDatabase, projectId: number): TaskRecord[] {
@@ -289,7 +289,7 @@ export function listProjectCompletedTasks(db: CocoDatabase, projectId: number): 
 		.where(and(eq(tasks.projectId, projectId), isNotNull(tasks.completedAt)))
 		.orderBy(desc(tasks.completedAt), desc(tasks.id))
 		.all();
-	return attachRelations(db, rows);
+	return attachTaskRelations(db, rows);
 }
 
 /**
@@ -431,7 +431,7 @@ export function createTask(db: CocoDatabase, input: CreateTaskInput): CapturedTa
 		return task;
 	});
 
-	return attachRelations(db, [inserted])[0];
+	return attachTaskRelations(db, [inserted])[0];
 }
 
 /**
@@ -545,7 +545,7 @@ export function updateTask(db: CocoDatabase, id: number, input: UpdateTaskInput)
 		if (!updated) throw new TaskNotFoundError();
 		return updated;
 	});
-	return attachRelations(db, [updated])[0];
+	return attachTaskRelations(db, [updated])[0];
 }
 
 /**
@@ -569,7 +569,7 @@ export function completeTask(db: CocoDatabase, id: number, input: LifecycleClock
 		if (!updated) throw new TaskNotFoundError();
 		return updated;
 	});
-	return attachRelations(db, [updated])[0];
+	return attachTaskRelations(db, [updated])[0];
 }
 
 /**
@@ -606,7 +606,7 @@ export function reopenTask(db: CocoDatabase, id: number): TaskRecord {
 		if (!updated) throw new TaskNotFoundError();
 		return updated;
 	});
-	return attachRelations(db, [updated])[0];
+	return attachTaskRelations(db, [updated])[0];
 }
 
 /**
