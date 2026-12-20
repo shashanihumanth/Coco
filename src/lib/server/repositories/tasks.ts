@@ -286,6 +286,61 @@ export function listProjectCompletedTasks(db: CocoDatabase, projectId: number): 
 }
 
 /**
+ * Replace the manual order of the open Tasks in the Inbox or a Project.
+ *
+ * The supplied ids must name every open Task in that list exactly once. The
+ * new positions are rebalanced to contiguous integers inside one transaction.
+ */
+export function reorderTasks(
+	db: CocoDatabase,
+	projectId: number | null,
+	orderedIds: number[]
+): TaskRecord[] {
+	const reordered = db.transaction((tx) => {
+		if (projectId !== null) {
+			const project = tx
+				.select({ id: projects.id })
+				.from(projects)
+				.where(eq(projects.id, projectId))
+				.get();
+			if (!project) {
+				throw new TaskValidationError('That Project could not be found.', 'projectId');
+			}
+		}
+
+		const existing = tx
+			.select(taskColumns)
+			.from(tasks)
+			.where(
+				and(
+					projectId === null ? isNull(tasks.projectId) : eq(tasks.projectId, projectId),
+					isNull(tasks.completedAt)
+				)
+			)
+			.all();
+
+		const uniqueIds = new Set(orderedIds);
+		const existingById = new Map(existing.map((task) => [task.id, task]));
+		const matches =
+			uniqueIds.size === orderedIds.length &&
+			orderedIds.length === existing.length &&
+			orderedIds.every((id) => existingById.has(id));
+		if (!matches) {
+			throw new TaskValidationError(
+				'Task order must include every open Task in this list exactly once.',
+				'taskIds'
+			);
+		}
+
+		return orderedIds.map((id, index) => {
+			tx.update(tasks).set({ position: index }).where(eq(tasks.id, id)).run();
+			return { ...existingById.get(id)!, position: index };
+		});
+	});
+	return attachChecklists(db, reordered);
+}
+
+/**
  * Capture a Task into the Inbox or an open Project.
  *
  * The Task is open and is appended to the end of its destination's manual
