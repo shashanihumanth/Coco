@@ -6,7 +6,13 @@
 	let { data }: { data: PageData } = $props();
 </script>
 
-<TaskView current="inbox" title="Inbox" tasks={data.inbox} listAriaLabel="Inbox Tasks">
+<TaskView
+	current="inbox"
+	title="Inbox"
+	tasks={data.inbox}
+	tags={data.tags}
+	listAriaLabel="Inbox Tasks"
+>
 	{#snippet empty()}
 		<EmptyInbox />
 	{/snippet}

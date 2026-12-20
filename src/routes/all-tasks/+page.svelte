@@ -9,6 +9,7 @@
 	current="all-tasks"
 	title="All Tasks"
 	tasks={data.tasks}
+	tags={data.tags}
 	listAriaLabel="All Tasks"
 	emptyTitle="No open Tasks."
 	emptyCopy="Every open Task lives here, whatever its due date or Priority. Capture one with n."

@@ -34,6 +34,7 @@
 
 <AppShell
 	current="completed"
+	tags={data.tags}
 	title="Completed"
 	countText={`${data.completed.length} completed`}
 	countAriaLabel={`${data.completed.length} completed Tasks`}

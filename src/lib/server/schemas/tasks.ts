@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { isValidDueDate, isValidDueTime } from '#lib/domain/due-date';
 import { isPriority, type Priority } from '#lib/domain/priority';
 import { EMPTY_TASK_TITLE_MESSAGE, normalizeTaskTitle } from '#lib/domain/task-title';
+import { tagNameSchema } from './tags';
 
 const dueDateSchema = z
 	.string({ error: 'Choose a valid due date.' })
@@ -32,7 +33,8 @@ export const createTaskSchema = z
 			.refine((title) => title.length > 0, { message: EMPTY_TASK_TITLE_MESSAGE }),
 		dueDate: dueDateSchema.optional(),
 		dueTime: dueTimeSchema.optional(),
-		priority: prioritySchema.optional()
+		priority: prioritySchema.optional(),
+		tagNames: z.array(tagNameSchema).optional()
 	})
 	.refine(
 		(value) => value.dueTime === undefined || value.dueTime === null || Boolean(value.dueDate),
