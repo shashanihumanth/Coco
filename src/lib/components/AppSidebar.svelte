@@ -32,7 +32,7 @@
 	}: {
 		open?: boolean;
 		onClose?: () => void;
-		current?: ViewId | 'area' | 'project' | 'tag';
+		current?: ViewId | 'area' | 'project' | 'tag' | 'search';
 		currentId?: number;
 		areas?: SidebarAreaView[];
 		currentTagId?: number | null;
@@ -129,11 +129,17 @@
 	<nav class="nav-section" aria-label="Views">
 		<ul class="nav-list">
 			<li>
-				<span class="nav-item is-disabled" aria-disabled="true">
+				<a
+					href={resolve('/search')}
+					class="nav-item"
+					class:is-active={current === 'search'}
+					aria-current={current === 'search' ? 'page' : undefined}
+					onclick={() => onClose?.()}
+				>
 					<Search size={18} aria-hidden="true" />
 					<span>Search</span>
-					<kbd class="keycap nav-key">/</kbd>
-				</span>
+					<kbd class="keycap nav-key" aria-hidden="true">/</kbd>
+				</a>
 			</li>
 			<li>
 				<a
@@ -426,11 +432,6 @@
 		background-color: var(--terracotta-soft);
 		color: var(--terracotta-deep);
 		font-weight: 600;
-	}
-
-	.nav-item.is-disabled {
-		color: var(--ink-muted);
-		cursor: default;
 	}
 
 	.nav-key {

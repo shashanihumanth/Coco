@@ -13,5 +13,6 @@ describe('quick-add context defaults', () => {
 		expect(captureDefaults({ kind: 'all-tasks' })).toEqual({ projectId: null });
 		expect(captureDefaults({ kind: 'area' })).toEqual({ projectId: null });
 		expect(captureDefaults({ kind: 'completed' })).toEqual({ projectId: null });
+		expect(captureDefaults({ kind: 'search' })).toEqual({ projectId: null });
 	});
 });
