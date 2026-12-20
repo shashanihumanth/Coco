@@ -24,6 +24,12 @@ export default ts.config(
 		}
 	},
 	{
+		files: ['**/*.svelte.ts'],
+		languageOptions: {
+			parser: ts.parser
+		}
+	},
+	{
 		ignores: [
 			'node_modules/',
 			'.svelte-kit/',

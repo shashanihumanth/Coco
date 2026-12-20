@@ -6,22 +6,23 @@
 	import { Menu, Search as SearchIcon } from '@lucide/svelte';
 	import type { ViewId } from '#lib/domain/last-view';
 	import { gotoPathForKey } from '#lib/domain/shortcuts';
-	import {
-		resolveTheme,
-		toggleThemePreference,
-		type EffectiveTheme,
-		type ThemePreference
-	} from '#lib/domain/theme';
+	import type { EffectiveTheme } from '#lib/domain/theme';
 	import type { SidebarAreaView } from '#lib/domain/view-types';
 	import type { TagRecord } from '#lib/server/repositories/tags';
-	import { beginGChord, endGChord, isGChordPending, requestNewTask } from '#lib/shortcuts-runtime';
-	import { applyThemePreference, persistThemePreference, readThemePreference } from '#lib/theme';
+	import {
+		beginGChord,
+		endGChord,
+		isGChordPending,
+		registerShortcutOverlayHandler,
+		requestNewTask
+	} from '#lib/shortcuts-runtime';
+	import { getEffectiveTheme, initializeTheme, toggleTheme } from '#lib/theme-state.svelte';
 	import AppSidebar from './AppSidebar.svelte';
 	import CommandPalette from './CommandPalette.svelte';
 	import ShortcutCheatsheet from './ShortcutCheatsheet.svelte';
 
 	interface Props {
-		current: ViewId | 'area' | 'project' | 'tag' | 'search';
+		current: ViewId | 'area' | 'project' | 'tag' | 'search' | 'settings';
 		currentId?: number;
 		areas?: SidebarAreaView[];
 		currentTagId?: number | null;
@@ -55,22 +56,14 @@
 	let previousFocus: HTMLElement | null = null;
 	let cheatsheetOpen = $state(false);
 	let cheatsheetPreviousFocus: HTMLElement | null = null;
-	let themePreference = $state<ThemePreference>('system');
-	let systemDark = $state(false);
 
-	const effectiveTheme: EffectiveTheme = $derived(resolveTheme(themePreference, systemDark));
+	const effectiveTheme: EffectiveTheme = $derived(getEffectiveTheme());
 
 	onMount(() => {
-		themePreference = readThemePreference();
-		applyThemePreference(themePreference);
-		const media = window.matchMedia('(prefers-color-scheme: dark)');
-		systemDark = media.matches;
-		const onChange = (event: MediaQueryListEvent) => {
-			systemDark = event.matches;
-		};
-		media.addEventListener('change', onChange);
-		return () => media.removeEventListener('change', onChange);
+		initializeTheme();
 	});
+
+	onMount(() => registerShortcutOverlayHandler(openCheatsheet));
 
 	function openPalette() {
 		previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -89,13 +82,6 @@
 				paletteTrigger?.focus();
 			}
 		});
-	}
-
-	function toggleTheme() {
-		const next = toggleThemePreference(themePreference, systemDark);
-		themePreference = next;
-		applyThemePreference(next);
-		persistThemePreference(next);
 	}
 
 	function startNewTask() {

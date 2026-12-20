@@ -9,10 +9,12 @@
 export const G_CHORD_TIMEOUT_MS = 1500;
 
 type NewTaskHandler = () => void;
+type ShortcutOverlayHandler = () => void;
 
 let newTaskHandler: NewTaskHandler | null = null;
 let pendingNewTask = false;
 let gChordUntil = 0;
+let shortcutOverlayHandler: ShortcutOverlayHandler | null = null;
 
 export function registerNewTaskHandler(handler: NewTaskHandler): () => void {
 	newTaskHandler = handler;
@@ -50,4 +52,19 @@ export function endGChord(): void {
 
 export function isGChordPending(now = Date.now()): boolean {
 	return gChordUntil !== 0 && now <= gChordUntil;
+}
+
+/** Register the shell's handler that opens the keyboard shortcut cheatsheet. */
+export function registerShortcutOverlayHandler(handler: ShortcutOverlayHandler): () => void {
+	shortcutOverlayHandler = handler;
+	return () => {
+		if (shortcutOverlayHandler === handler) shortcutOverlayHandler = null;
+	};
+}
+
+/** Ask the shell to open the keyboard shortcut cheatsheet. */
+export function requestShortcutOverlay(): boolean {
+	if (!shortcutOverlayHandler) return false;
+	shortcutOverlayHandler();
+	return true;
 }

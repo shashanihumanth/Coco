@@ -13,6 +13,7 @@
 		Moon,
 		Plus,
 		Search as SearchIcon,
+		Settings,
 		Sun,
 		Tag as TagIcon,
 		X
@@ -142,6 +143,15 @@
 				icon: SearchIcon,
 				keywords: 'find',
 				run: () => navigate(resolve('/search'))
+			},
+			{
+				id: 'view-settings',
+				label: 'Settings',
+				meta: 'View',
+				group: 'Views',
+				icon: Settings,
+				keywords: 'appearance theme shortcuts about version preferences',
+				run: () => navigate(resolve('/settings'))
 			},
 			{
 				id: 'action-new-task',

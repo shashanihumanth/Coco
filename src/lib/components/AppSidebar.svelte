@@ -13,6 +13,7 @@
 		Lock,
 		Plus,
 		Search,
+		Settings,
 		Tag as TagIcon,
 		X
 	} from '@lucide/svelte';
@@ -35,7 +36,7 @@
 		open?: boolean;
 		onClose?: () => void;
 		onOpenShortcuts?: () => void;
-		current?: ViewId | 'area' | 'project' | 'tag' | 'search';
+		current?: ViewId | 'area' | 'project' | 'tag' | 'search' | 'settings';
 		currentId?: number;
 		areas?: SidebarAreaView[];
 		currentTagId?: number | null;
@@ -326,6 +327,16 @@
 	</section>
 
 	<div class="sidebar-bottom">
+		<a
+			href={resolve('/settings')}
+			class="settings-link"
+			class:is-active={current === 'settings'}
+			aria-current={current === 'settings' ? 'page' : undefined}
+			onclick={() => onClose?.()}
+		>
+			<Settings size={15} aria-hidden="true" />
+			<span>Settings</span>
+		</a>
 		<button type="button" class="shortcuts-button" onclick={() => onOpenShortcuts?.()}>
 			<Keyboard size={15} aria-hidden="true" />
 			<span>Keyboard shortcuts</span>
@@ -671,6 +682,7 @@
 		padding-top: 12px;
 	}
 
+	.settings-link,
 	.shortcuts-button {
 		display: flex;
 		align-items: center;
@@ -691,11 +703,19 @@
 			color var(--motion-fast) var(--ease-out);
 	}
 
+	.settings-link.is-active {
+		background-color: var(--terracotta-soft);
+		color: var(--terracotta-deep);
+		font-weight: 600;
+	}
+
+	.settings-link:hover,
 	.shortcuts-button:hover {
 		background-color: var(--paper);
 		color: var(--ink);
 	}
 
+	.settings-link :global(svg),
 	.shortcuts-button :global(svg) {
 		flex-shrink: 0;
 	}
