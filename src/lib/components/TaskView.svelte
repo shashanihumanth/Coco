@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick, type Snippet } from 'svelte';
+	import { onMount, tick, type Snippet } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { ChevronRight, Plus } from '@lucide/svelte';
 	import { captureDefaults } from '#lib/domain/capture-context';
@@ -11,6 +11,7 @@
 	import type { SidebarAreaView } from '#lib/domain/view-types';
 	import type { TagRecord } from '#lib/server/repositories/tags';
 	import type { ChecklistItemRecord } from '#lib/server/repositories/tasks';
+	import { consumePendingNewTask, registerNewTaskHandler } from '#lib/shortcuts-runtime';
 	import AppShell from './AppShell.svelte';
 	import DetailsPanel from './DetailsPanel.svelte';
 	import EmptyView from './EmptyView.svelte';
@@ -144,14 +145,17 @@
 		if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
 		if (isTypingTarget(event.target)) return;
 
-		if ((event.key === 'n' || event.key === 'N') && !event.repeat) {
-			event.preventDefault();
-			openQuickAdd();
-		} else if (event.key === 'Escape' && quickAddOpen) {
+		if (event.key === 'Escape' && quickAddOpen) {
 			event.preventDefault();
 			closeQuickAdd();
 		}
 	}
+
+	onMount(() => {
+		const unregister = registerNewTaskHandler(() => openQuickAdd());
+		if (consumePendingNewTask()) openQuickAdd();
+		return unregister;
+	});
 
 	async function captureTask() {
 		if (saving) return;

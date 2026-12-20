@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import {
@@ -25,6 +25,7 @@
 	import { parseQuickAddInput } from '#lib/domain/quick-add';
 	import { extractInlineTags } from '#lib/domain/tags';
 	import { validateTaskTitle } from '#lib/domain/task-title';
+	import { consumePendingNewTask, registerNewTaskHandler } from '#lib/shortcuts-runtime';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -147,14 +148,17 @@
 		if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
 		if (isTypingTarget(event.target)) return;
 
-		if ((event.key === 'n' || event.key === 'N') && !event.repeat) {
-			event.preventDefault();
-			openQuickAdd();
-		} else if (event.key === 'Escape' && quickAddOpen) {
+		if (event.key === 'Escape' && quickAddOpen) {
 			event.preventDefault();
 			closeQuickAdd();
 		}
 	}
+
+	onMount(() => {
+		const unregister = registerNewTaskHandler(() => openQuickAdd());
+		if (consumePendingNewTask()) openQuickAdd();
+		return unregister;
+	});
 
 	async function captureTask() {
 		if (saving) return;

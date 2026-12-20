@@ -17,6 +17,7 @@
 	import { PRIORITIES, PRIORITY_LABELS, type Priority } from '#lib/domain/priority';
 	import { validateTaskTitle } from '#lib/domain/task-title';
 	import type { SidebarAreaView } from '#lib/domain/view-types';
+	import { isGChordPending } from '#lib/shortcuts-runtime';
 	import type { TagRecord } from '#lib/server/repositories/tags';
 	import type { ChecklistItemRecord } from '#lib/server/repositories/tasks';
 	import ChecklistSection from './ChecklistSection.svelte';
@@ -44,6 +45,7 @@
 	let { task = null, areas = [], onClose = () => {} }: Props = $props();
 
 	let titleDraft = $state(untrack(() => task?.title ?? ''));
+	let titleInput: HTMLInputElement | undefined = $state();
 	let titleError = $state<string | null>(null);
 	let titleSaving = $state(false);
 	let titleSavePromise: Promise<boolean> | null = null;
@@ -160,6 +162,35 @@
 		if (event.key === 'Enter') {
 			event.preventDefault();
 			void saveTitle();
+		}
+	}
+
+	function isTypingTarget(target: EventTarget | null): boolean {
+		const element = target as HTMLElement | null;
+		if (!element || typeof element.tagName !== 'string') return false;
+		return (
+			element.tagName === 'INPUT' ||
+			element.tagName === 'TEXTAREA' ||
+			element.tagName === 'SELECT' ||
+			element.isContentEditable
+		);
+	}
+
+	function handleShortcutKeydown(event: KeyboardEvent) {
+		if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.repeat) {
+			return;
+		}
+		if (isTypingTarget(event.target)) return;
+		if (isGChordPending()) return;
+		if (document.querySelector('[data-overlay-open="true"]')) return;
+		if (!task || isCompleted) return;
+		const key = event.key.toLowerCase();
+		if (key === 'c' && !busy && !confirmingDelete) {
+			event.preventDefault();
+			void completeExisting();
+		} else if (key === 'e' && !busy) {
+			event.preventDefault();
+			void tick().then(() => titleInput?.focus());
 		}
 	}
 
@@ -396,6 +427,8 @@
 	}
 </script>
 
+<svelte:window onkeydown={handleShortcutKeydown} />
+
 <aside
 	id="task-details"
 	class="detail-panel"
@@ -483,6 +516,7 @@
 				>
 					<label class="field-label" for="detail-title-input">Title</label>
 					<input
+						bind:this={titleInput}
 						id="detail-title-input"
 						class="title-input"
 						bind:value={titleDraft}

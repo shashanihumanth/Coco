@@ -16,6 +16,7 @@
 	import { validateTaskTitle } from '#lib/domain/task-title';
 	import type { TagRecord } from '#lib/server/repositories/tags';
 	import type { ChecklistItemRecord } from '#lib/server/repositories/tasks';
+	import { consumePendingNewTask, registerNewTaskHandler } from '#lib/shortcuts-runtime';
 	import type { PageData } from './$types';
 
 	interface SearchTask {
@@ -135,7 +136,7 @@
 		}
 	});
 
-	async function performSearch(raw: string) {
+	async function performSearch(raw: string, openId: number | null = null) {
 		const trimmed = raw.trim();
 		const seq = ++requestSeq;
 		abortController?.abort();
@@ -165,6 +166,9 @@
 			projects = payload.projects;
 			areas = payload.areas;
 			completedQuery = trimmed;
+			if (openId !== null && tasks.some((task) => task.id === openId)) {
+				selectTask(openId);
+			}
 		} catch (caught) {
 			if (caught instanceof DOMException && caught.name === 'AbortError') return;
 			if (seq !== requestSeq) return;
@@ -289,10 +293,7 @@
 
 		if (isTypingTarget(event.target)) return;
 
-		if ((event.key === 'n' || event.key === 'N') && !event.repeat) {
-			event.preventDefault();
-			openQuickAdd();
-		} else if (event.key === 'Escape' && quickAddOpen) {
+		if (event.key === 'Escape' && quickAddOpen) {
 			event.preventDefault();
 			closeQuickAdd();
 		}
@@ -386,12 +387,23 @@
 		}
 	}
 
+	let appliedRouteKey: string | null = null;
+
+	$effect(() => {
+		const key = `${data.initialQuery}\u0000${data.initialOpenId ?? ''}`;
+		if (key === appliedRouteKey) return;
+		appliedRouteKey = key;
+		query = data.initialQuery;
+		error = null;
+		void performSearch(data.initialQuery, data.initialOpenId);
+	});
+
 	onMount(() => {
 		searchInput?.focus();
-		if (query.trim().length > 0) {
-			void performSearch(query);
-		}
+		const unregister = registerNewTaskHandler(() => openQuickAdd());
+		if (consumePendingNewTask()) openQuickAdd();
 		return () => {
+			unregister();
 			requestSeq += 1;
 			abortController?.abort();
 		};

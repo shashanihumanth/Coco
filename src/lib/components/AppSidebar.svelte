@@ -7,6 +7,7 @@
 		CalendarRange,
 		CircleCheck,
 		Inbox,
+		Keyboard,
 		Layers,
 		ListTodo,
 		Lock,
@@ -24,6 +25,7 @@
 	let {
 		open = false,
 		onClose,
+		onOpenShortcuts,
 		current = 'inbox',
 		currentId,
 		areas = [],
@@ -32,6 +34,7 @@
 	}: {
 		open?: boolean;
 		onClose?: () => void;
+		onOpenShortcuts?: () => void;
 		current?: ViewId | 'area' | 'project' | 'tag' | 'search';
 		currentId?: number;
 		areas?: SidebarAreaView[];
@@ -322,11 +325,18 @@
 		{/if}
 	</section>
 
-	<div class="sidebar-footer">
-		<Lock size={14} aria-hidden="true" />
-		<span>Local only</span>
-		<span class="footer-sep" aria-hidden="true">·</span>
-		<span>127.0.0.1</span>
+	<div class="sidebar-bottom">
+		<button type="button" class="shortcuts-button" onclick={() => onOpenShortcuts?.()}>
+			<Keyboard size={15} aria-hidden="true" />
+			<span>Keyboard shortcuts</span>
+			<kbd class="keycap nav-key" aria-hidden="true">?</kbd>
+		</button>
+		<div class="sidebar-footer">
+			<Lock size={14} aria-hidden="true" />
+			<span>Local only</span>
+			<span class="footer-sep" aria-hidden="true">·</span>
+			<span>127.0.0.1</span>
+		</div>
 	</div>
 </aside>
 
@@ -645,13 +655,49 @@
 		display: flex;
 		align-items: center;
 		gap: 6px;
-		margin-top: auto;
 		padding: 16px 12px 2px;
 		border-top: 1px solid var(--rule);
 		color: var(--ink-muted);
 		font-size: 0.75rem;
 		font-weight: 500;
 		line-height: 1.3;
+	}
+
+	.sidebar-bottom {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		margin-top: auto;
+		padding-top: 12px;
+	}
+
+	.shortcuts-button {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		width: 100%;
+		height: 40px;
+		padding: 0 12px;
+		border: 0;
+		border-radius: 8px;
+		background-color: transparent;
+		color: var(--ink-soft);
+		font-size: 0.8125rem;
+		font-weight: 500;
+		line-height: 1.2;
+		text-align: left;
+		transition:
+			background-color var(--motion-fast) var(--ease-out),
+			color var(--motion-fast) var(--ease-out);
+	}
+
+	.shortcuts-button:hover {
+		background-color: var(--paper);
+		color: var(--ink);
+	}
+
+	.shortcuts-button :global(svg) {
+		flex-shrink: 0;
 	}
 
 	.footer-sep {

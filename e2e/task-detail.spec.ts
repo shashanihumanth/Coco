@@ -279,7 +279,7 @@ test('Completed view has purposeful empty guidance, keyboard focus and AA contra
 	await expect(page.getByText(/Finished Tasks and Projects collect here/)).toBeVisible();
 
 	const openInbox = page.getByRole('link', { name: 'Open Inbox' });
-	for (let step = 0; step < 10; step += 1) {
+	for (let step = 0; step < 20; step += 1) {
 		await page.keyboard.press('Tab');
 		if (await openInbox.evaluate((element) => element === document.activeElement)) break;
 	}

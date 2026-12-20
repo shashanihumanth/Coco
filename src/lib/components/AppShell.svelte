@@ -1,10 +1,24 @@
 <script lang="ts">
-	import { tick, type Snippet } from 'svelte';
-	import { Menu } from '@lucide/svelte';
+	import { onMount, tick, type Snippet } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { Menu, Search as SearchIcon } from '@lucide/svelte';
 	import type { ViewId } from '#lib/domain/last-view';
+	import { gotoPathForKey } from '#lib/domain/shortcuts';
+	import {
+		resolveTheme,
+		toggleThemePreference,
+		type EffectiveTheme,
+		type ThemePreference
+	} from '#lib/domain/theme';
 	import type { SidebarAreaView } from '#lib/domain/view-types';
 	import type { TagRecord } from '#lib/server/repositories/tags';
+	import { beginGChord, endGChord, isGChordPending, requestNewTask } from '#lib/shortcuts-runtime';
+	import { applyThemePreference, persistThemePreference, readThemePreference } from '#lib/theme';
 	import AppSidebar from './AppSidebar.svelte';
+	import CommandPalette from './CommandPalette.svelte';
+	import ShortcutCheatsheet from './ShortcutCheatsheet.svelte';
 
 	interface Props {
 		current: ViewId | 'area' | 'project' | 'tag' | 'search';
@@ -36,6 +50,94 @@
 
 	let sidebarOpen = $state(false);
 	let menuButton: HTMLButtonElement | undefined = $state();
+	let paletteOpen = $state(false);
+	let paletteTrigger: HTMLButtonElement | undefined = $state();
+	let previousFocus: HTMLElement | null = null;
+	let cheatsheetOpen = $state(false);
+	let cheatsheetPreviousFocus: HTMLElement | null = null;
+	let themePreference = $state<ThemePreference>('system');
+	let systemDark = $state(false);
+
+	const effectiveTheme: EffectiveTheme = $derived(resolveTheme(themePreference, systemDark));
+
+	onMount(() => {
+		themePreference = readThemePreference();
+		applyThemePreference(themePreference);
+		const media = window.matchMedia('(prefers-color-scheme: dark)');
+		systemDark = media.matches;
+		const onChange = (event: MediaQueryListEvent) => {
+			systemDark = event.matches;
+		};
+		media.addEventListener('change', onChange);
+		return () => media.removeEventListener('change', onChange);
+	});
+
+	function openPalette() {
+		previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		paletteOpen = true;
+	}
+
+	function closePalette(restoreFocus = true) {
+		paletteOpen = false;
+		const target = previousFocus;
+		previousFocus = null;
+		if (!restoreFocus) return;
+		void tick().then(() => {
+			if (target && target.isConnected) {
+				target.focus();
+			} else {
+				paletteTrigger?.focus();
+			}
+		});
+	}
+
+	function toggleTheme() {
+		const next = toggleThemePreference(themePreference, systemDark);
+		themePreference = next;
+		applyThemePreference(next);
+		persistThemePreference(next);
+	}
+
+	function startNewTask() {
+		if (!requestNewTask()) {
+			void goto(resolve('/'));
+		}
+	}
+
+	function openCheatsheet() {
+		cheatsheetPreviousFocus =
+			document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		cheatsheetOpen = true;
+	}
+
+	function closeCheatsheet(restoreFocus = true) {
+		cheatsheetOpen = false;
+		const target = cheatsheetPreviousFocus;
+		cheatsheetPreviousFocus = null;
+		if (!restoreFocus) return;
+		void tick().then(() => {
+			if (target && target.isConnected) target.focus();
+		});
+	}
+
+	function isTypingTarget(target: EventTarget | null): boolean {
+		const element = target as HTMLElement | null;
+		if (!element || typeof element.tagName !== 'string') return false;
+		return (
+			element.tagName === 'INPUT' ||
+			element.tagName === 'TEXTAREA' ||
+			element.tagName === 'SELECT' ||
+			element.isContentEditable
+		);
+	}
+
+	function navigateShortcut(target: string) {
+		if (target === '/') void goto(resolve('/'));
+		else if (target === '/today') void goto(resolve('/today'));
+		else if (target === '/upcoming') void goto(resolve('/upcoming'));
+		else if (target === '/all-tasks') void goto(resolve('/all-tasks'));
+		else if (target === '/completed') void goto(resolve('/completed'));
+	}
 
 	async function closeSidebar() {
 		sidebarOpen = false;
@@ -46,10 +148,57 @@
 	}
 
 	function handleKeydown(event: KeyboardEvent) {
-		if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-		if (event.key === 'Escape' && sidebarOpen) {
+		if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey) && !event.altKey) {
 			event.preventDefault();
-			void closeSidebar();
+			if (paletteOpen) {
+				closePalette(true);
+			} else {
+				openPalette();
+			}
+			return;
+		}
+		if (event.defaultPrevented) return;
+		if (paletteOpen || cheatsheetOpen) return;
+		if (event.metaKey || event.ctrlKey || event.altKey) return;
+		if (event.key === 'Escape') {
+			endGChord();
+			if (sidebarOpen) {
+				event.preventDefault();
+				void closeSidebar();
+			}
+			return;
+		}
+		if (isTypingTarget(event.target)) {
+			endGChord();
+			return;
+		}
+		if (event.key === 'g' && !event.repeat && !event.shiftKey) {
+			event.preventDefault();
+			beginGChord();
+			return;
+		}
+		if (isGChordPending()) {
+			const target = event.key.length === 1 ? gotoPathForKey(event.key) : null;
+			endGChord();
+			event.preventDefault();
+			if (target) {
+				navigateShortcut(target);
+			}
+			return;
+		}
+		if (event.repeat) return;
+		const key = event.key;
+		if (key === 'n' || key === 'N') {
+			event.preventDefault();
+			startNewTask();
+		} else if (key === '?' || (key === '/' && event.shiftKey)) {
+			event.preventDefault();
+			openCheatsheet();
+		} else if (key === '/') {
+			event.preventDefault();
+			if (page.url.pathname !== '/search') {
+				void goto(resolve('/search'));
+			}
 		}
 	}
 
@@ -80,6 +229,7 @@
 		{tags}
 		open={sidebarOpen}
 		onClose={() => void closeSidebar()}
+		onOpenShortcuts={openCheatsheet}
 	/>
 
 	{#if sidebarOpen}
@@ -109,6 +259,18 @@
 				<h1 class="view-title">{title}</h1>
 			</div>
 			<div class="topbar-right">
+				<button
+					bind:this={paletteTrigger}
+					type="button"
+					class="command-button"
+					aria-label="Open command palette"
+					aria-haspopup="dialog"
+					onclick={openPalette}
+				>
+					<SearchIcon size={18} aria-hidden="true" />
+					<span class="command-label">Jump to…</span>
+					<kbd class="keycap command-key">Ctrl K</kbd>
+				</button>
 				<p class="view-count" aria-label={countAriaLabel}>{countText}</p>
 				{@render actions?.()}
 			</div>
@@ -121,6 +283,18 @@
 
 	{@render panel?.()}
 </div>
+
+<CommandPalette
+	open={paletteOpen}
+	{areas}
+	{tags}
+	{effectiveTheme}
+	onClose={closePalette}
+	onToggleTheme={toggleTheme}
+	onNewTask={startNewTask}
+/>
+
+<ShortcutCheatsheet open={cheatsheetOpen} onClose={closeCheatsheet} />
 
 <style>
 	.skip-link {
@@ -229,6 +403,43 @@
 		white-space: nowrap;
 	}
 
+	.command-button {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		height: 40px;
+		padding: 0 10px;
+		border: 1px solid var(--rule-strong);
+		border-radius: 8px;
+		background-color: var(--paper-raised);
+		color: var(--ink-soft);
+		font-size: 0.875rem;
+		font-weight: 500;
+		line-height: 1;
+		transition:
+			background-color var(--motion-fast) var(--ease-out),
+			border-color var(--motion-fast) var(--ease-out),
+			color var(--motion-fast) var(--ease-out);
+	}
+
+	.command-button:hover {
+		background-color: var(--paper-inset);
+		border-color: var(--rule);
+		color: var(--ink);
+	}
+
+	.command-button :global(svg) {
+		flex-shrink: 0;
+	}
+
+	.command-key {
+		height: 22px;
+		min-width: 0;
+		padding: 0 6px;
+		font-size: 0.6875rem;
+		white-space: nowrap;
+	}
+
 	.main-content {
 		display: flex;
 		flex: 1;
@@ -275,6 +486,28 @@
 		.topbar {
 			min-height: 68px;
 			padding: 12px 16px;
+		}
+
+		.topbar-left {
+			gap: 8px;
+		}
+
+		.view-title {
+			min-width: 0;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+
+		.command-button {
+			width: 40px;
+			padding: 0;
+			justify-content: center;
+		}
+
+		.command-label,
+		.command-key {
+			display: none;
 		}
 
 		.main-content {

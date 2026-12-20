@@ -6,6 +6,18 @@
 		<meta name="color-scheme" content="light dark" />
 		<meta name="theme-color" content="#F7F2E8" media="(prefers-color-scheme: light)" />
 		<meta name="theme-color" content="#191512" media="(prefers-color-scheme: dark)" />
+		<script>
+			(function () {
+				try {
+					var preference = window.localStorage.getItem('coco.theme');
+					if (preference === 'light' || preference === 'dark') {
+						document.documentElement.dataset.theme = preference;
+					}
+				} catch (error) {
+					// Storage may be unavailable; System remains the fallback.
+				}
+			})();
+		</script>
 		<link rel="icon" href="%sveltekit.assets%/favicon.svg" type="image/svg+xml" />
 		<link
 			rel="preload"
