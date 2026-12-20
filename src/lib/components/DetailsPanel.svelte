@@ -11,8 +11,10 @@
 		Trash2,
 		X
 	} from '@lucide/svelte';
+	import { formatDueDateLabel } from '#lib/domain/due-date';
 	import { formatCompletedAt } from '#lib/domain/format-date';
 	import { renderMarkdown } from '#lib/domain/markdown';
+	import { PRIORITIES, PRIORITY_LABELS, type Priority } from '#lib/domain/priority';
 	import { validateTaskTitle } from '#lib/domain/task-title';
 	import type { ChecklistItemRecord } from '#lib/server/repositories/tasks';
 	import ChecklistSection from './ChecklistSection.svelte';
@@ -21,6 +23,9 @@
 		id: number;
 		title: string;
 		notes: string;
+		dueDate: string | null;
+		dueTime: string | null;
+		priority: Priority;
 		completedAt: string | null;
 		checklist: ChecklistItemRecord[];
 	}
@@ -42,6 +47,14 @@
 	let noteError = $state<string | null>(null);
 	let noteSaving = $state(false);
 
+	let dueDateDraft = $state(untrack(() => task?.dueDate ?? ''));
+	let dueTimeDraft = $state(untrack(() => task?.dueTime ?? ''));
+	let scheduleError = $state<string | null>(null);
+	let scheduleSaving = $state(false);
+	let priorityDraft = $state<Priority>(untrack(() => task?.priority ?? 'none'));
+	let priorityError = $state<string | null>(null);
+	let prioritySaving = $state(false);
+
 	let busy = $state(false);
 	let actionError = $state<string | null>(null);
 	let confirmingDelete = $state(false);
@@ -51,6 +64,10 @@
 	const isCompleted = $derived(task !== null && task.completedAt !== null);
 	const noteDirty = $derived(task !== null && notesDraft !== task.notes);
 	const previewHtml = $derived(renderMarkdown(notesDraft));
+	const dueDateSet = $derived(dueDateDraft.length > 0);
+	const completedDueLabel = $derived(
+		task?.dueDate ? formatDueDateLabel(task.dueDate, task.dueTime, new Date()) : ''
+	);
 
 	async function readJson(response: Response): Promise<unknown> {
 		try {
@@ -160,6 +177,96 @@
 			noteError = 'Coco could not reach the server. Try again.';
 		} finally {
 			noteSaving = false;
+		}
+	}
+
+	async function persistSchedule(nextDate: string, nextTime: string) {
+		if (!task || isCompleted || scheduleSaving) return;
+		const dueDate = nextDate || null;
+		const dueTime = dueDate && nextTime ? nextTime : null;
+
+		if (dueDate === (task.dueDate ?? null) && dueTime === (task.dueTime ?? null)) {
+			scheduleError = null;
+			return;
+		}
+
+		scheduleSaving = true;
+		scheduleError = null;
+		try {
+			const response = await fetch(`/api/tasks/${task.id}`, {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ dueDate, dueTime })
+			});
+			const payload = await readJson(response);
+			if (!response.ok) {
+				scheduleError = failureMessage(payload, 'Coco could not save the due date.');
+				dueDateDraft = task.dueDate ?? '';
+				dueTimeDraft = task.dueTime ?? '';
+				return;
+			}
+			const saved = (payload as { task?: { dueDate?: string | null; dueTime?: string | null } })
+				.task;
+			dueDateDraft = saved?.dueDate ?? '';
+			dueTimeDraft = saved?.dueTime ?? '';
+			await invalidateAll();
+		} catch {
+			scheduleError = 'Coco could not reach the server. Try again.';
+			dueDateDraft = task.dueDate ?? '';
+			dueTimeDraft = task.dueTime ?? '';
+		} finally {
+			scheduleSaving = false;
+		}
+	}
+
+	function handleDueDateChange(event: Event) {
+		const value = (event.currentTarget as HTMLInputElement).value;
+		dueDateDraft = value;
+		if (!value) dueTimeDraft = '';
+		void persistSchedule(dueDateDraft, dueTimeDraft);
+	}
+
+	function handleDueTimeChange(event: Event) {
+		dueTimeDraft = (event.currentTarget as HTMLInputElement).value;
+		void persistSchedule(dueDateDraft, dueTimeDraft);
+	}
+
+	function clearDueDate() {
+		dueDateDraft = '';
+		dueTimeDraft = '';
+		void persistSchedule('', '');
+	}
+
+	async function changePriority(next: Priority) {
+		if (!task || isCompleted || prioritySaving) return;
+		priorityDraft = next;
+		if (next === task.priority) {
+			priorityError = null;
+			return;
+		}
+
+		prioritySaving = true;
+		priorityError = null;
+		try {
+			const response = await fetch(`/api/tasks/${task.id}`, {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ priority: next })
+			});
+			const payload = await readJson(response);
+			if (!response.ok) {
+				priorityError = failureMessage(payload, 'Coco could not save the Priority.');
+				priorityDraft = task.priority;
+				return;
+			}
+			const saved = (payload as { task?: { priority?: Priority } }).task;
+			priorityDraft = saved?.priority ?? next;
+			await invalidateAll();
+		} catch {
+			priorityError = 'Coco could not reach the server. Try again.';
+			priorityDraft = task.priority;
+		} finally {
+			prioritySaving = false;
 		}
 	}
 
@@ -277,6 +384,22 @@
 						<span>Completed {formatCompletedAt(task.completedAt)}</span>
 					</p>
 					<h2 id="completed-task-title" class="detail-task-title">{task.title}</h2>
+					{#if task.dueDate || task.priority !== 'none'}
+						<dl class="completed-meta">
+							{#if task.dueDate}
+								<div class="completed-meta-row">
+									<dt>Due</dt>
+									<dd>{completedDueLabel}</dd>
+								</div>
+							{/if}
+							{#if task.priority !== 'none'}
+								<div class="completed-meta-row">
+									<dt>Priority</dt>
+									<dd>{PRIORITY_LABELS[task.priority]}</dd>
+								</div>
+							{/if}
+						</dl>
+					{/if}
 				</section>
 
 				<section class="detail-section" aria-labelledby="completed-note-heading">
@@ -335,6 +458,75 @@
 						</p>
 					{/if}
 				</form>
+
+				<div class="detail-section">
+					<h3 id="due-date-heading" class="field-label">Due date</h3>
+					<div class="schedule-grid">
+						<input
+							id="detail-due-date"
+							class="schedule-input"
+							type="date"
+							aria-label="Due date"
+							bind:value={dueDateDraft}
+							disabled={scheduleSaving}
+							onchange={handleDueDateChange}
+						/>
+						<input
+							id="detail-due-time"
+							class="schedule-input"
+							type="time"
+							aria-label="Due time"
+							bind:value={dueTimeDraft}
+							disabled={scheduleSaving || !dueDateSet}
+							onchange={handleDueTimeChange}
+						/>
+					</div>
+					<div class="schedule-footer">
+						{#if dueDateSet}
+							<button
+								type="button"
+								class="clear-due-button"
+								disabled={scheduleSaving}
+								onclick={clearDueDate}
+							>
+								Clear due date
+							</button>
+						{:else}
+							<p class="field-hint">Optional calendar day and time.</p>
+						{/if}
+					</div>
+					{#if scheduleError}
+						<p class="field-error" role="alert">
+							<CircleAlert size={15} aria-hidden="true" />
+							<span>{scheduleError}</span>
+						</p>
+					{/if}
+				</div>
+
+				<div class="detail-section" role="radiogroup" aria-labelledby="priority-heading">
+					<h3 id="priority-heading" class="field-label">Priority</h3>
+					<div class="priority-options">
+						{#each PRIORITIES as option (option)}
+							<label class="priority-option" class:is-selected={priorityDraft === option}>
+								<input
+									type="radio"
+									name="detail-priority"
+									value={option}
+									checked={priorityDraft === option}
+									disabled={prioritySaving}
+									onchange={() => void changePriority(option)}
+								/>
+								<span>{PRIORITY_LABELS[option]}</span>
+							</label>
+						{/each}
+					</div>
+					{#if priorityError}
+						<p class="field-error" role="alert">
+							<CircleAlert size={15} aria-hidden="true" />
+							<span>{priorityError}</span>
+						</p>
+					{/if}
+				</div>
 
 				<section class="detail-section" aria-labelledby="note-heading">
 					<div class="note-heading-row">
@@ -597,6 +789,113 @@
 		opacity: 0.65;
 	}
 
+	.schedule-grid {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 116px;
+		gap: 8px;
+	}
+
+	.schedule-input {
+		width: 100%;
+		height: 40px;
+		padding: 0 10px;
+		border: 1px solid var(--rule-strong);
+		border-radius: 8px;
+		background-color: var(--paper-raised);
+		color: var(--ink);
+		font-size: 0.875rem;
+	}
+
+	.schedule-input:disabled {
+		cursor: not-allowed;
+		opacity: 0.6;
+	}
+
+	.schedule-footer {
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		min-height: 24px;
+	}
+
+	.clear-due-button {
+		height: 28px;
+		padding: 0 8px;
+		border: 0;
+		border-radius: 8px;
+		background-color: transparent;
+		color: var(--ink-soft);
+		font-size: 0.8125rem;
+		font-weight: 600;
+		line-height: 1;
+		transition: background-color var(--motion-fast) var(--ease-out);
+	}
+
+	.clear-due-button:hover:not(:disabled) {
+		background-color: var(--paper-inset);
+		color: var(--ink);
+	}
+
+	.clear-due-button:disabled {
+		cursor: not-allowed;
+		opacity: 0.6;
+	}
+
+	.priority-options {
+		display: flex;
+		gap: 4px;
+	}
+
+	.priority-option {
+		position: relative;
+		display: inline-flex;
+		flex: 1;
+		align-items: center;
+		justify-content: center;
+		min-width: 0;
+		height: 36px;
+		border: 1px solid var(--rule-strong);
+		border-radius: 8px;
+		background-color: var(--paper-raised);
+		color: var(--ink-soft);
+		font-size: 0.8125rem;
+		font-weight: 600;
+		line-height: 1;
+		cursor: pointer;
+		transition:
+			background-color var(--motion-fast) var(--ease-out),
+			border-color var(--motion-fast) var(--ease-out),
+			color var(--motion-fast) var(--ease-out);
+	}
+
+	.priority-option:hover {
+		color: var(--ink);
+	}
+
+	.priority-option.is-selected {
+		border-color: var(--terracotta);
+		background-color: var(--terracotta-soft);
+		color: var(--terracotta-deep);
+	}
+
+	.priority-option:has(input:focus-visible) {
+		outline: 2px solid var(--focus);
+		outline-offset: 2px;
+	}
+
+	.priority-option input {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: 0;
+		opacity: 0;
+	}
+
+	.priority-option:has(input:disabled) {
+		cursor: not-allowed;
+		opacity: 0.6;
+	}
+
 	.field-error {
 		display: flex;
 		align-items: flex-start;
@@ -815,6 +1114,31 @@
 		overflow-wrap: anywhere;
 	}
 
+	.completed-meta {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px 18px;
+		margin: 0;
+	}
+
+	.completed-meta-row {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 6px;
+		font-size: 0.8125rem;
+		line-height: 1.4;
+	}
+
+	.completed-meta-row dt {
+		color: var(--ink-muted);
+		font-weight: 600;
+	}
+
+	.completed-meta-row dd {
+		margin: 0;
+		color: var(--ink-soft);
+	}
+
 	.read-only-copy {
 		color: var(--ink-muted);
 		font-size: 0.8125rem;
@@ -982,6 +1306,18 @@
 
 		.toggle-button {
 			min-height: 32px;
+		}
+
+		.schedule-input {
+			min-height: 44px;
+		}
+
+		.clear-due-button {
+			min-height: 36px;
+		}
+
+		.priority-option {
+			min-height: 44px;
 		}
 
 		.close-button {

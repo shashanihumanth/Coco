@@ -5,6 +5,7 @@
 		title?: string;
 		error?: string | null;
 		saving?: boolean;
+		defaultLabel?: string | null;
 		onSubmit?: () => void;
 		onClose?: () => void;
 		onDraftChange?: () => void;
@@ -15,6 +16,7 @@
 		title = $bindable(''),
 		error = null,
 		saving = false,
+		defaultLabel = null,
 		onSubmit = () => {},
 		onClose = () => {},
 		onDraftChange = () => {},
@@ -70,6 +72,10 @@
 			<span class="hint-sep" aria-hidden="true">·</span>
 			<kbd class="keycap">Esc</kbd>
 			<span>to close</span>
+			{#if defaultLabel}
+				<span class="hint-sep" aria-hidden="true">·</span>
+				<span class="quick-add-default">{defaultLabel}</span>
+			{/if}
 		</p>
 	{/if}
 </form>
@@ -157,6 +163,11 @@
 
 	.hint-sep {
 		opacity: 0.7;
+	}
+
+	.quick-add-default {
+		color: var(--ink-muted);
+		font-weight: 500;
 	}
 
 	@media (max-width: 480px) {

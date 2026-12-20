@@ -2,9 +2,17 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, max } from 'drizzle-orm
 import type { CocoDatabase } from '../db/connection';
 import { checklistItems, tasks } from '../db/schema';
 import { validateChecklistText } from '#lib/domain/checklist';
+import {
+	isValidDueDate,
+	isValidDueTime,
+	sortAllTasks,
+	sortTodayTasks,
+	sortUpcomingTasks
+} from '#lib/domain/due-date';
+import { isPriority, type Priority } from '#lib/domain/priority';
 import { normalizeTaskTitle, validateTaskTitle } from '#lib/domain/task-title';
 
-export type Priority = 'none' | 'low' | 'medium' | 'high';
+export type { Priority };
 
 export interface TaskRecord {
 	id: number;
@@ -57,6 +65,12 @@ const checklistColumns = {
 export interface CreateInboxTaskInput {
 	/** The captured title. It is stored trimmed. */
 	title: string;
+	/** The optional local due date (`YYYY-MM-DD`), used by the Today default. */
+	dueDate?: string | null;
+	/** The optional local due time (`HH:mm`). */
+	dueTime?: string | null;
+	/** The Priority; defaults to None. */
+	priority?: Priority;
 	/** Clock injection point for deterministic tests. */
 	now?: Date;
 }
@@ -64,6 +78,9 @@ export interface CreateInboxTaskInput {
 export interface UpdateTaskInput {
 	title?: string;
 	notes?: string;
+	dueDate?: string | null;
+	dueTime?: string | null;
+	priority?: Priority;
 }
 
 export interface LifecycleClock {
@@ -93,9 +110,12 @@ export class TaskStateError extends Error {
 }
 
 export class TaskValidationError extends Error {
-	constructor(message: string) {
+	readonly field: string;
+
+	constructor(message: string, field = 'title') {
 		super(message);
 		this.name = 'TaskValidationError';
+		this.field = field;
 	}
 }
 
@@ -175,6 +195,60 @@ export function listCompletedTasks(db: CocoDatabase): TaskRecord[] {
 	return attachChecklists(db, rows);
 }
 
+/** Every open Task, whatever its Project, in a stable order for view filtering. */
+export function listOpenTasks(db: CocoDatabase): TaskRecord[] {
+	const rows = db
+		.select(taskColumns)
+		.from(tasks)
+		.where(isNull(tasks.completedAt))
+		.orderBy(asc(tasks.position), asc(tasks.id))
+		.all();
+	return attachChecklists(db, rows);
+}
+
+/** Open Tasks due today or Overdue, sorted by due date then Priority. */
+export function listTodayTasks(db: CocoDatabase, now: Date = new Date()): TaskRecord[] {
+	return sortTodayTasks(listOpenTasks(db), now);
+}
+
+/** Open Tasks with future due dates, sorted by due date then Priority. */
+export function listUpcomingTasks(db: CocoDatabase, now: Date = new Date()): TaskRecord[] {
+	return sortUpcomingTasks(listOpenTasks(db), now);
+}
+
+/** Every open Task, dated first then undated, sorted by due date then Priority. */
+export function listAllTasks(db: CocoDatabase): TaskRecord[] {
+	return sortAllTasks(listOpenTasks(db));
+}
+
+function validateSchedulingFields(input: {
+	dueDate?: string | null;
+	dueTime?: string | null;
+	priority?: Priority;
+}): { dueDate?: string | null; dueTime?: string | null; priority?: Priority } {
+	const changes: { dueDate?: string | null; dueTime?: string | null; priority?: Priority } = {};
+
+	if (input.dueDate !== undefined) {
+		if (input.dueDate !== null && !isValidDueDate(input.dueDate)) {
+			throw new TaskValidationError('Choose a valid due date.', 'dueDate');
+		}
+		changes.dueDate = input.dueDate;
+	}
+	if (input.dueTime !== undefined) {
+		if (input.dueTime !== null && !isValidDueTime(input.dueTime)) {
+			throw new TaskValidationError('Choose a valid time.', 'dueTime');
+		}
+		changes.dueTime = input.dueTime;
+	}
+	if (input.priority !== undefined) {
+		if (!isPriority(input.priority)) {
+			throw new TaskValidationError('Choose None, Low, Medium, or High.', 'priority');
+		}
+		changes.priority = input.priority;
+	}
+	return changes;
+}
+
 /**
  * Capture a Task into the Inbox.
  *
@@ -184,6 +258,16 @@ export function listCompletedTasks(db: CocoDatabase): TaskRecord[] {
 export function createInboxTask(db: CocoDatabase, input: CreateInboxTaskInput): CapturedTask {
 	const title = normalizeTaskTitle(input.title);
 	const createdAt = (input.now ?? new Date()).toISOString();
+	const scheduling = validateSchedulingFields({
+		dueDate: input.dueDate ?? null,
+		dueTime: input.dueTime ?? null,
+		priority: input.priority ?? 'none'
+	});
+	const dueDate = scheduling.dueDate ?? null;
+	const dueTime = dueDate === null ? null : (scheduling.dueTime ?? null);
+	if (dueDate === null && scheduling.dueTime !== undefined && scheduling.dueTime !== null) {
+		throw new TaskValidationError('Set a due date before adding a time.', 'dueTime');
+	}
 
 	return db.transaction((tx) => {
 		const [last] = tx
@@ -198,7 +282,9 @@ export function createInboxTask(db: CocoDatabase, input: CreateInboxTaskInput): 
 				projectId: null,
 				title,
 				notes: '',
-				priority: 'none',
+				dueDate,
+				dueTime,
+				priority: scheduling.priority ?? 'none',
 				completedAt: null,
 				position: (last?.position ?? -1) + 1,
 				createdAt
@@ -229,7 +315,35 @@ export function updateTask(db: CocoDatabase, id: number, input: UpdateTaskInput)
 		if (input.notes !== undefined) {
 			changes.notes = input.notes;
 		}
-		if (changes.title === undefined && changes.notes === undefined) {
+		if (
+			input.priority !== undefined ||
+			input.dueDate !== undefined ||
+			input.dueTime !== undefined
+		) {
+			Object.assign(
+				changes,
+				validateSchedulingFields({
+					dueDate: input.dueDate,
+					dueTime: input.dueTime,
+					priority: input.priority
+				})
+			);
+
+			const effectiveDueDate = input.dueDate !== undefined ? input.dueDate : existing.dueDate;
+			let effectiveDueTime = input.dueTime !== undefined ? input.dueTime : existing.dueTime;
+
+			if (effectiveDueDate === null) {
+				if (input.dueTime !== undefined && input.dueTime !== null) {
+					throw new TaskValidationError('Set a due date before adding a time.', 'dueTime');
+				}
+				changes.dueTime = null;
+				effectiveDueTime = null;
+			}
+			if (effectiveDueDate !== null && effectiveDueTime !== null && input.dueTime === undefined) {
+				changes.dueTime = existing.dueTime;
+			}
+		}
+		if (Object.keys(changes).length === 0) {
 			return existing;
 		}
 

@@ -11,6 +11,7 @@
 		X
 	} from '@lucide/svelte';
 	import CoconutMark from './CoconutMark.svelte';
+	import type { ViewId } from '#lib/domain/last-view';
 
 	let {
 		open = false,
@@ -19,7 +20,7 @@
 	}: {
 		open?: boolean;
 		onClose?: () => void;
-		current?: 'inbox' | 'completed';
+		current?: ViewId;
 	} = $props();
 </script>
 
@@ -61,22 +62,40 @@
 				</a>
 			</li>
 			<li>
-				<span class="nav-item is-disabled" aria-disabled="true">
+				<a
+					href={resolve('/today')}
+					class="nav-item"
+					class:is-active={current === 'today'}
+					aria-current={current === 'today' ? 'page' : undefined}
+					onclick={() => onClose?.()}
+				>
 					<CalendarDays size={18} aria-hidden="true" />
 					<span>Today</span>
-				</span>
+				</a>
 			</li>
 			<li>
-				<span class="nav-item is-disabled" aria-disabled="true">
+				<a
+					href={resolve('/upcoming')}
+					class="nav-item"
+					class:is-active={current === 'upcoming'}
+					aria-current={current === 'upcoming' ? 'page' : undefined}
+					onclick={() => onClose?.()}
+				>
 					<CalendarRange size={18} aria-hidden="true" />
 					<span>Upcoming</span>
-				</span>
+				</a>
 			</li>
 			<li>
-				<span class="nav-item is-disabled" aria-disabled="true">
+				<a
+					href={resolve('/all-tasks')}
+					class="nav-item"
+					class:is-active={current === 'all-tasks'}
+					aria-current={current === 'all-tasks' ? 'page' : undefined}
+					onclick={() => onClose?.()}
+				>
 					<ListTodo size={18} aria-hidden="true" />
 					<span>All Tasks</span>
-				</span>
+				</a>
 			</li>
 			<li>
 				<a
