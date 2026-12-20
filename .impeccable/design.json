@@ -1,0 +1,176 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-20T18:35:00.000Z",
+  "title": "Design System: Coco",
+  "extensions": {
+    "colorMeta": {
+      "paper": {
+        "role": "neutral",
+        "displayName": "Warm Paper",
+        "canonical": "#F7F2E8"
+      },
+      "paper-raised": {
+        "role": "neutral",
+        "displayName": "Raised Paper",
+        "canonical": "#FCF9F3"
+      },
+      "paper-muted": {
+        "role": "neutral",
+        "displayName": "Muted Paper",
+        "canonical": "#F0E9DC"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Dark Ink",
+        "canonical": "#231E18"
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Soft Ink",
+        "canonical": "#574E43"
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "#6F6457"
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Paper Rule",
+        "canonical": "#DED4C3"
+      },
+      "terracotta": {
+        "role": "primary",
+        "displayName": "Terracotta",
+        "canonical": "#A84126"
+      },
+      "terracotta-deep": {
+        "role": "primary",
+        "displayName": "Deep Terracotta",
+        "canonical": "#8C331D"
+      },
+      "terracotta-soft": {
+        "role": "primary",
+        "displayName": "Soft Terracotta",
+        "canonical": "#F3DED3"
+      },
+      "green": {
+        "role": "semantic",
+        "displayName": "Semantic Green",
+        "canonical": "#2E6B4E"
+      },
+      "red": {
+        "role": "semantic",
+        "displayName": "Semantic Red",
+        "canonical": "#B3261E"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "View titles and large empty-state statements."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Empty-state headings and panel headings."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Task titles, navigation items and button labels."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Supporting guidance and detail text."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Sidebar section labels and metadata."
+      },
+      "keycap": {
+        "displayName": "Keycap",
+        "purpose": "Keyboard shortcut hints."
+      }
+    },
+    "shadows": [
+      {
+        "name": "keycap",
+        "value": "0 1px 0 rgba(35, 30, 24, 0.12)",
+        "purpose": "Physical lift on keyboard keycaps."
+      },
+      {
+        "name": "drawer",
+        "value": "0 18px 48px -18px rgba(20, 15, 10, 0.45), 0 2px 8px rgba(20, 15, 10, 0.12)",
+        "purpose": "Off-canvas sidebar at narrow widths."
+      },
+      {
+        "name": "paper",
+        "value": "0 1px 2px rgba(35, 30, 24, 0.05), 0 16px 40px -24px rgba(35, 30, 24, 0.28)",
+        "purpose": "Quiet focal card for empty states."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "All Coco micro-interactions."
+      },
+      {
+        "name": "fast",
+        "value": "150ms",
+        "purpose": "Hover, focus and color transitions."
+      },
+      {
+        "name": "base",
+        "value": "180ms",
+        "purpose": "Off-canvas drawer slide and scrim fade."
+      },
+      {
+        "name": "slow",
+        "value": "200ms",
+        "purpose": "Empty-state settle."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "narrow",
+        "value": "767px"
+      },
+      {
+        "name": "desktop",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [],
+  "narrative": {
+    "northStar": "The Warm Paper Desk",
+    "overview": "Coco is the quiet surface of a desk cleared for thinking: warm paper, dark ink, one terracotta pencil, and nothing competing for attention.",
+    "keyCharacteristics": [
+      "Layered warm paper surfaces with hairline rules; depth comes from tone first, soft shadow second.",
+      "Instrument Serif for display moments, Instrument Sans for every control and reading block.",
+      "One terracotta accent, semantic green and red, and neutral ink for everything else.",
+      "44px Task rows, 248px sidebar, 400px detail panel, 360px usable width.",
+      "Keyboard-first with a visible, high-contrast focus ring on every interactive element.",
+      "150–200ms ease-out micro-motion that collapses under prefers-reduced-motion."
+    ],
+    "rules": [
+      {
+        "name": "The One Accent Rule",
+        "body": "Terracotta is reserved for the current place, primary actions and active icons; it never becomes a background wash or decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ink Pair Rule",
+        "body": "Body and placeholder text always pairs a Paper/Night neutral with Ink/Ink Soft/Ink Muted from the same theme, at 4.5:1 or better; semantic colours are never used for body copy.",
+        "section": "colors"
+      }
+    ],
+    "dos": [],
+    "donts": []
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "e0993c8206dc19334694ba2a3c5f2ad532bb13874adb6717f67992aebdb0687a"
+  }
+}
