@@ -2,6 +2,8 @@ import { json } from '@sveltejs/kit';
 import {
 	ChecklistItemNotFoundError,
 	ChecklistValidationError,
+	TagNotFoundError,
+	TagValidationError,
 	TaskNotFoundError,
 	TaskReadOnlyError,
 	TaskStateError,
@@ -45,12 +47,16 @@ export function validationFields(issues: Array<{ path: PropertyKey[]; message: s
 export function taskFailure(error: unknown) {
 	if (error instanceof TaskNotFoundError) return apiError(404, error.message);
 	if (error instanceof ChecklistItemNotFoundError) return apiError(404, error.message);
+	if (error instanceof TagNotFoundError) return apiError(404, error.message);
 	if (error instanceof TaskReadOnlyError) return apiError(409, error.message);
 	if (error instanceof TaskStateError) return apiError(409, error.message);
 	if (error instanceof TaskValidationError) {
 		return apiError(400, error.message, { [error.field]: error.message });
 	}
 	if (error instanceof ChecklistValidationError) {
+		return apiError(400, error.message, { [error.field]: error.message });
+	}
+	if (error instanceof TagValidationError) {
 		return apiError(400, error.message, { [error.field]: error.message });
 	}
 	return apiError(500, 'Coco could not update that Task.');

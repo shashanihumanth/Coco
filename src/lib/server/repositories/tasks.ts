@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, max } from 'drizzle-orm';
 import type { CocoDatabase } from '../db/connection';
-import { checklistItems, projects, tasks } from '../db/schema';
+import { checklistItems, projects, taskTags, tasks } from '../db/schema';
 import { validateChecklistText } from '#lib/domain/checklist';
 import {
 	isValidDueDate,
@@ -10,7 +10,29 @@ import {
 	sortUpcomingTasks
 } from '#lib/domain/due-date';
 import { isPriority, type Priority } from '#lib/domain/priority';
-import { normalizeTaskTitle, validateTaskTitle } from '#lib/domain/task-title';
+import {
+	extractInlineTags,
+	sortTagCompletedTasks,
+	sortTagOpenTasks,
+	tagNameKey,
+	validateTagName
+} from '#lib/domain/tags';
+import { validateTaskTitle } from '#lib/domain/task-title';
+import {
+	TagValidationError,
+	cleanupUnusedTags,
+	ensureTag,
+	listTagsForTasks,
+	type TagRecord
+} from './tags';
+import {
+	ChecklistItemNotFoundError,
+	ChecklistValidationError,
+	TaskNotFoundError,
+	TaskReadOnlyError,
+	TaskStateError,
+	TaskValidationError
+} from './errors';
 
 export type { Priority };
 
@@ -26,6 +48,7 @@ export interface TaskRecord {
 	position: number;
 	createdAt: string;
 	checklist: ChecklistItemRecord[];
+	tags: TagRecord[];
 }
 
 export interface ChecklistItemRecord {
@@ -73,6 +96,8 @@ export interface CreateTaskInput {
 	dueTime?: string | null;
 	/** The Priority; defaults to None. */
 	priority?: Priority;
+	/** Explicit Tags for this capture (for example the current Tag view default). */
+	tagNames?: string[];
 	/** Clock injection point for deterministic tests. */
 	now?: Date;
 }
@@ -86,6 +111,8 @@ export interface CreateInboxTaskInput {
 	dueTime?: string | null;
 	/** The Priority; defaults to None. */
 	priority?: Priority;
+	/** Explicit Tags for this capture (for example the current Tag view default). */
+	tagNames?: string[];
 	/** Clock injection point for deterministic tests. */
 	now?: Date;
 }
@@ -104,53 +131,16 @@ export interface LifecycleClock {
 	now?: Date;
 }
 
-export class TaskNotFoundError extends Error {
-	constructor(message = 'That Task could not be found.') {
-		super(message);
-		this.name = 'TaskNotFoundError';
-	}
-}
-
-export class TaskReadOnlyError extends Error {
-	constructor(message = 'Completed Tasks are read-only until reopened.') {
-		super(message);
-		this.name = 'TaskReadOnlyError';
-	}
-}
-
-export class TaskStateError extends Error {
-	constructor(message: string) {
-		super(message);
-		this.name = 'TaskStateError';
-	}
-}
-
-export class TaskValidationError extends Error {
-	readonly field: string;
-
-	constructor(message: string, field = 'title') {
-		super(message);
-		this.name = 'TaskValidationError';
-		this.field = field;
-	}
-}
-
-export class ChecklistItemNotFoundError extends Error {
-	constructor(message = 'That checklist item could not be found.') {
-		super(message);
-		this.name = 'ChecklistItemNotFoundError';
-	}
-}
-
-export class ChecklistValidationError extends Error {
-	field: string;
-
-	constructor(message: string, field = 'text') {
-		super(message);
-		this.name = 'ChecklistValidationError';
-		this.field = field;
-	}
-}
+export {
+	ChecklistItemNotFoundError,
+	ChecklistValidationError,
+	TaskNotFoundError,
+	TaskReadOnlyError,
+	TaskStateError,
+	TaskValidationError
+};
+export { TagNotFoundError, TagValidationError, addTagToTask, removeTagFromTask } from './tags';
+export type { TagRecord } from './tags';
 
 export function listChecklistItems(db: CocoDatabase, taskId: number): ChecklistItemRecord[] {
 	return db
@@ -161,34 +151,35 @@ export function listChecklistItems(db: CocoDatabase, taskId: number): ChecklistI
 		.all();
 }
 
-function attachChecklists(
+function attachRelations(
 	db: CocoDatabase,
-	records: Array<Omit<TaskRecord, 'checklist'>>
+	records: Array<Omit<TaskRecord, 'checklist' | 'tags'>>
 ): TaskRecord[] {
 	if (records.length === 0) return [];
+	const taskIds = records.map((record) => record.id);
 	const items = db
 		.select(checklistColumns)
 		.from(checklistItems)
-		.where(
-			inArray(
-				checklistItems.taskId,
-				records.map((record) => record.id)
-			)
-		)
+		.where(inArray(checklistItems.taskId, taskIds))
 		.orderBy(asc(checklistItems.taskId), asc(checklistItems.position), asc(checklistItems.id))
 		.all();
-	const byTask = new Map<number, ChecklistItemRecord[]>();
+	const checklistByTask = new Map<number, ChecklistItemRecord[]>();
 	for (const item of items) {
-		const list = byTask.get(item.taskId);
+		const list = checklistByTask.get(item.taskId);
 		if (list) list.push(item);
-		else byTask.set(item.taskId, [item]);
+		else checklistByTask.set(item.taskId, [item]);
 	}
-	return records.map((record) => ({ ...record, checklist: byTask.get(record.id) ?? [] }));
+	const tagsByTask = listTagsForTasks(db, taskIds);
+	return records.map((record) => ({
+		...record,
+		checklist: checklistByTask.get(record.id) ?? [],
+		tags: tagsByTask.get(record.id) ?? []
+	}));
 }
 
 export function getTask(db: CocoDatabase, id: number): TaskRecord | null {
 	const task = db.select(taskColumns).from(tasks).where(eq(tasks.id, id)).get();
-	return task ? attachChecklists(db, [task])[0] : null;
+	return task ? attachRelations(db, [task])[0] : null;
 }
 
 export function listInboxTasks(db: CocoDatabase): InboxTask[] {
@@ -198,7 +189,7 @@ export function listInboxTasks(db: CocoDatabase): InboxTask[] {
 		.where(and(isNull(tasks.projectId), isNull(tasks.completedAt)))
 		.orderBy(asc(tasks.position), asc(tasks.id))
 		.all();
-	return attachChecklists(db, rows);
+	return attachRelations(db, rows);
 }
 
 export function listCompletedTasks(db: CocoDatabase): TaskRecord[] {
@@ -208,7 +199,7 @@ export function listCompletedTasks(db: CocoDatabase): TaskRecord[] {
 		.where(isNotNull(tasks.completedAt))
 		.orderBy(desc(tasks.completedAt), desc(tasks.id))
 		.all();
-	return attachChecklists(db, rows);
+	return attachRelations(db, rows);
 }
 
 /** Every open Task, whatever its Project, in a stable order for view filtering. */
@@ -219,7 +210,7 @@ export function listOpenTasks(db: CocoDatabase): TaskRecord[] {
 		.where(isNull(tasks.completedAt))
 		.orderBy(asc(tasks.position), asc(tasks.id))
 		.all();
-	return attachChecklists(db, rows);
+	return attachRelations(db, rows);
 }
 
 /** Open Tasks due today or Overdue, sorted by due date then Priority. */
@@ -235,6 +226,22 @@ export function listUpcomingTasks(db: CocoDatabase, now: Date = new Date()): Tas
 /** Every open Task, dated first then undated, sorted by due date then Priority. */
 export function listAllTasks(db: CocoDatabase): TaskRecord[] {
 	return sortAllTasks(listOpenTasks(db));
+}
+
+/** Open Tasks carrying a Tag, sorted for the Tag page. */
+export function listOpenTasksForTag(db: CocoDatabase, tagId: number): TaskRecord[] {
+	const tasksWithTag = listOpenTasks(db).filter((task) =>
+		task.tags.some((tag) => tag.id === tagId)
+	);
+	return sortTagOpenTasks(tasksWithTag);
+}
+
+/** Completed Tasks carrying a Tag, newest completion first for the Tag page. */
+export function listCompletedTasksForTag(db: CocoDatabase, tagId: number): TaskRecord[] {
+	const tasksWithTag = listCompletedTasks(db).filter((task) =>
+		task.tags.some((tag) => tag.id === tagId)
+	);
+	return sortTagCompletedTasks(tasksWithTag);
 }
 
 function validateSchedulingFields(input: {
@@ -272,7 +279,7 @@ export function listProjectOpenTasks(db: CocoDatabase, projectId: number): TaskR
 		.where(and(eq(tasks.projectId, projectId), isNull(tasks.completedAt)))
 		.orderBy(asc(tasks.position), asc(tasks.id))
 		.all();
-	return attachChecklists(db, rows);
+	return attachRelations(db, rows);
 }
 
 export function listProjectCompletedTasks(db: CocoDatabase, projectId: number): TaskRecord[] {
@@ -282,7 +289,7 @@ export function listProjectCompletedTasks(db: CocoDatabase, projectId: number): 
 		.where(and(eq(tasks.projectId, projectId), isNotNull(tasks.completedAt)))
 		.orderBy(desc(tasks.completedAt), desc(tasks.id))
 		.all();
-	return attachChecklists(db, rows);
+	return attachRelations(db, rows);
 }
 
 /**
@@ -347,8 +354,29 @@ export function reorderTasks(
  * order, so a capture never reorders what is already there.
  */
 export function createTask(db: CocoDatabase, input: CreateTaskInput): CapturedTask {
-	const title = normalizeTaskTitle(input.title);
+	const parsed = extractInlineTags(input.title);
+	const titleValidation = validateTaskTitle(parsed.title);
+	if (!titleValidation.ok) {
+		throw new TaskValidationError(titleValidation.message);
+	}
+	const title = titleValidation.title;
 	const projectId = input.projectId ?? null;
+
+	const explicitTagNames: string[] = [];
+	for (const rawName of input.tagNames ?? []) {
+		const validation = validateTagName(rawName);
+		if (!validation.ok) throw new TagValidationError(validation.message);
+		explicitTagNames.push(validation.name);
+	}
+	const tagNames: string[] = [];
+	const seenTagKeys = new Set<string>();
+	for (const name of [...explicitTagNames, ...parsed.tags]) {
+		const key = tagNameKey(name);
+		if (seenTagKeys.has(key)) continue;
+		seenTagKeys.add(key);
+		tagNames.push(name);
+	}
+
 	const createdAt = (input.now ?? new Date()).toISOString();
 	const scheduling = validateSchedulingFields({
 		dueDate: input.dueDate ?? null,
@@ -361,7 +389,7 @@ export function createTask(db: CocoDatabase, input: CreateTaskInput): CapturedTa
 		throw new TaskValidationError('Set a due date before adding a time.', 'dueTime');
 	}
 
-	return db.transaction((tx) => {
+	const inserted = db.transaction((tx) => {
 		if (projectId !== null) {
 			const project = tx
 				.select({ id: projects.id })
@@ -379,7 +407,7 @@ export function createTask(db: CocoDatabase, input: CreateTaskInput): CapturedTa
 			.where(projectId === null ? isNull(tasks.projectId) : eq(tasks.projectId, projectId))
 			.all();
 
-		const inserted = tx
+		const task = tx
 			.insert(tasks)
 			.values({
 				projectId,
@@ -395,8 +423,15 @@ export function createTask(db: CocoDatabase, input: CreateTaskInput): CapturedTa
 			.returning(taskColumns)
 			.get();
 
-		return { ...inserted, checklist: [] };
+		for (const name of tagNames) {
+			const tag = ensureTag(tx, name);
+			tx.insert(taskTags).values({ taskId: task.id, tagId: tag.id }).onConflictDoNothing().run();
+		}
+
+		return task;
 	});
+
+	return attachRelations(db, [inserted])[0];
 }
 
 /**
@@ -412,6 +447,7 @@ export function createInboxTask(db: CocoDatabase, input: CreateInboxTaskInput): 
 		dueDate: input.dueDate,
 		dueTime: input.dueTime,
 		priority: input.priority,
+		tagNames: input.tagNames,
 		now: input.now
 	});
 }
@@ -509,7 +545,7 @@ export function updateTask(db: CocoDatabase, id: number, input: UpdateTaskInput)
 		if (!updated) throw new TaskNotFoundError();
 		return updated;
 	});
-	return { ...updated, checklist: listChecklistItems(db, id) };
+	return attachRelations(db, [updated])[0];
 }
 
 /**
@@ -533,7 +569,7 @@ export function completeTask(db: CocoDatabase, id: number, input: LifecycleClock
 		if (!updated) throw new TaskNotFoundError();
 		return updated;
 	});
-	return { ...updated, checklist: listChecklistItems(db, id) };
+	return attachRelations(db, [updated])[0];
 }
 
 /**
@@ -570,7 +606,7 @@ export function reopenTask(db: CocoDatabase, id: number): TaskRecord {
 		if (!updated) throw new TaskNotFoundError();
 		return updated;
 	});
-	return { ...updated, checklist: listChecklistItems(db, id) };
+	return attachRelations(db, [updated])[0];
 }
 
 /**
@@ -581,6 +617,7 @@ export function deleteTask(db: CocoDatabase, id: number): void {
 		const existing = tx.select({ id: tasks.id }).from(tasks).where(eq(tasks.id, id)).get();
 		if (!existing) throw new TaskNotFoundError();
 		tx.delete(tasks).where(eq(tasks.id, id)).run();
+		cleanupUnusedTags(tx);
 	});
 }
 

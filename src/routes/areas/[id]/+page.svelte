@@ -198,6 +198,7 @@
 	current="area"
 	currentId={data.area.id}
 	areas={data.sidebarAreas}
+	tags={data.tags}
 	title={data.area.name}
 	{countText}
 	{countAriaLabel}

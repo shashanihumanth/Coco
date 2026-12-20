@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import type { CocoDatabase } from '../db/connection';
 import { areas, projects, tasks } from '../db/schema';
 import { PROJECT_NAME_REQUIRED_MESSAGE, nameKey, validateName } from '#lib/domain/names';
+import { cleanupUnusedTags } from './tags';
 
 export interface ProjectRecord {
 	id: number;
@@ -253,6 +254,7 @@ export function deleteProject(db: CocoDatabase, id: number): void {
 		const existing = tx.select({ id: projects.id }).from(projects).where(eq(projects.id, id)).get();
 		if (!existing) throw new ProjectNotFoundError();
 		tx.delete(projects).where(eq(projects.id, id)).run();
+		cleanupUnusedTags(tx);
 	});
 }
 

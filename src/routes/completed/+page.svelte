@@ -37,6 +37,7 @@
 <AppShell
 	current="completed"
 	areas={data.sidebarAreas}
+	tags={data.tags}
 	title="Completed"
 	countText={`${data.completed.length} completed`}
 	countAriaLabel={`${data.completed.length} completed Tasks`}

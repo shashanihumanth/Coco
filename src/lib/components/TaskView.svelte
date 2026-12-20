@@ -1,12 +1,15 @@
 <script lang="ts">
 	import { tick, type Snippet } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
-	import { Plus } from '@lucide/svelte';
+	import { ChevronRight, Plus } from '@lucide/svelte';
 	import { captureDefaults } from '#lib/domain/capture-context';
+	import { formatCompletedAt } from '#lib/domain/format-date';
 	import type { Priority } from '#lib/domain/priority';
 	import { parseQuickAddInput } from '#lib/domain/quick-add';
+	import { extractInlineTags } from '#lib/domain/tags';
 	import { validateTaskTitle } from '#lib/domain/task-title';
 	import type { SidebarAreaView } from '#lib/domain/view-types';
+	import type { TagRecord } from '#lib/server/repositories/tags';
 	import type { ChecklistItemRecord } from '#lib/server/repositories/tasks';
 	import AppShell from './AppShell.svelte';
 	import DetailsPanel from './DetailsPanel.svelte';
@@ -29,6 +32,7 @@
 		dueLabel: string | null;
 		overdue: boolean;
 		checklist: ChecklistItemRecord[];
+		tags: TagRecord[];
 	}
 
 	interface TaskGroup {
@@ -38,10 +42,13 @@
 	}
 
 	interface Props {
-		current: 'inbox' | 'today' | 'upcoming' | 'all-tasks';
+		current: 'inbox' | 'today' | 'upcoming' | 'all-tasks' | 'tag';
+		currentTagId?: number | null;
+		tags?: TagRecord[];
 		title: string;
 		tasks?: RowTask[];
 		groups?: TaskGroup[];
+		completedTasks?: RowTask[];
 		listAriaLabel: string;
 		emptyTitle?: string;
 		emptyCopy?: string;
@@ -49,20 +56,25 @@
 		quickAddDueDate?: string | null;
 		quickAddDefaultLabel?: string | null;
 		areas?: SidebarAreaView[];
+		contextTagName?: string | null;
 	}
 
 	let {
 		current,
+		currentTagId = null,
+		tags = [],
 		title,
 		tasks = [],
 		groups,
+		completedTasks,
 		listAriaLabel,
 		emptyTitle = '',
 		emptyCopy = '',
 		empty,
 		quickAddDueDate = null,
 		quickAddDefaultLabel = null,
-		areas = []
+		areas = [],
+		contextTagName = null
 	}: Props = $props();
 
 	let newTaskButton: HTMLButtonElement | undefined = $state();
@@ -74,11 +86,13 @@
 	let saving = $state(false);
 	let selectedTaskId = $state<number | null>(null);
 
-	const parsedDraft = $derived(parseQuickAddInput(draft, new Date()));
+	const extractedDraft = $derived(extractInlineTags(draft));
+	const parsedDraft = $derived(parseQuickAddInput(extractedDraft.title, new Date()));
 	const showParsedDue = $derived(parsedDraft.dueDate !== null && dismissedDueText !== draft);
 	const flatTasks = $derived(groups ? groups.flatMap((group) => group.tasks) : tasks);
 	const count = $derived(flatTasks.length);
-	const selectedTask = $derived(flatTasks.find((task) => task.id === selectedTaskId) ?? null);
+	const selectableTasks = $derived([...flatTasks, ...(completedTasks ?? [])]);
+	const selectedTask = $derived(selectableTasks.find((task) => task.id === selectedTaskId) ?? null);
 	const hasItems = $derived(count > 0);
 
 	$effect(() => {
@@ -142,9 +156,11 @@
 	async function captureTask() {
 		if (saving) return;
 
-		const parsed = parseQuickAddInput(draft, new Date());
+		const extracted = extractInlineTags(draft);
+		const parsed = parseQuickAddInput(extracted.title, new Date());
 		const useParsedDue = parsed.dueDate !== null && dismissedDueText !== draft;
-		const validation = validateTaskTitle(useParsedDue ? parsed.title : draft);
+		const rawTitle = useParsedDue ? parsed.title : extracted.title;
+		const validation = validateTaskTitle(rawTitle);
 		if (!validation.ok) {
 			captureError = validation.message;
 			return;
@@ -157,6 +173,7 @@
 				dueDate?: string;
 				dueTime?: string;
 				projectId?: number | null;
+				tagNames?: string[];
 			} = {
 				title: validation.title,
 				...captureDefaults({ kind: current })
@@ -166,6 +183,10 @@
 				if (parsed.dueTime) body.dueTime = parsed.dueTime;
 			} else if (current === 'today' && quickAddDueDate) {
 				body.dueDate = quickAddDueDate;
+			}
+			const tagNames = [...(contextTagName ? [contextTagName] : []), ...extracted.tags];
+			if (tagNames.length > 0) {
+				body.tagNames = tagNames;
 			}
 			const response = await fetch('/api/tasks', {
 				method: 'POST',
@@ -223,6 +244,8 @@
 <AppShell
 	{current}
 	{areas}
+	{currentTagId}
+	{tags}
 	{title}
 	countText={`${count} open`}
 	countAriaLabel={`${count} open Tasks`}
@@ -270,7 +293,56 @@
 		/>
 	</section>
 
-	{#if !hasItems}
+	{#if current === 'tag'}
+		{#if tasks.length === 0}
+			{#if empty}
+				{@render empty()}
+			{:else}
+				<EmptyView title={emptyTitle} copy={emptyCopy} />
+			{/if}
+		{:else}
+			<ul class="task-list" aria-label={listAriaLabel}>
+				{#each tasks as task (task.id)}
+					<OpenTaskRow {task} selected={selectedTaskId === task.id} onSelect={selectTask} />
+				{/each}
+			</ul>
+		{/if}
+
+		{#if completedTasks && completedTasks.length > 0}
+			<details class="completed-section">
+				<summary class="tag-page-summary">
+					<span class="summary-chevron" aria-hidden="true">
+						<ChevronRight size={16} />
+					</span>
+					<span>Completed ({completedTasks.length})</span>
+				</summary>
+				<ul
+					class="task-list completed-tag-list"
+					aria-label={`Completed Tasks tagged ${contextTagName ?? title}`}
+				>
+					{#each completedTasks as task (task.id)}
+						<li>
+							<button
+								type="button"
+								class="task-row"
+								class:is-selected={selectedTaskId === task.id}
+								data-task-id={task.id}
+								aria-label={task.title}
+								aria-expanded={selectedTaskId === task.id}
+								aria-controls="task-details"
+								onclick={() => selectTask(task.id)}
+							>
+								<span class="task-title">{task.title}</span>
+								<span class="task-meta" aria-hidden="true">
+									{formatCompletedAt(task.completedAt)}
+								</span>
+							</button>
+						</li>
+					{/each}
+				</ul>
+			</details>
+		{/if}
+	{:else if !hasItems}
 		{#if empty}
 			{@render empty()}
 		{:else}
@@ -371,6 +443,95 @@
 		line-height: 1.15;
 		letter-spacing: -0.01em;
 		color: var(--ink);
+	}
+
+	.completed-section {
+		width: 100%;
+		max-width: 720px;
+		margin: 0 auto;
+		border-top: 1px solid var(--rule);
+	}
+
+	.tag-page-summary {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 44px;
+		padding: 10px 8px;
+		border-radius: var(--radius-sm, 8px);
+		color: var(--ink-soft);
+		font-size: 0.875rem;
+		font-weight: 600;
+		line-height: 1.3;
+		list-style: none;
+		cursor: pointer;
+		transition:
+			background-color var(--motion-fast) var(--ease-out),
+			color var(--motion-fast) var(--ease-out);
+	}
+
+	.tag-page-summary::-webkit-details-marker {
+		display: none;
+	}
+
+	.tag-page-summary:hover {
+		background-color: var(--paper-raised);
+		color: var(--ink);
+	}
+
+	.summary-chevron {
+		flex-shrink: 0;
+		color: var(--ink-muted);
+		transition: transform var(--motion-fast) var(--ease-out);
+	}
+
+	.completed-section[open] .summary-chevron {
+		transform: rotate(90deg);
+	}
+
+	.completed-tag-list {
+		margin-top: 4px;
+	}
+
+	.completed-tag-list .task-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 16px;
+		width: 100%;
+		height: var(--row-height);
+		padding: 0 8px;
+		border: 0;
+		border-bottom: 1px solid var(--rule);
+		border-radius: var(--radius-xs, 5px);
+		background-color: transparent;
+		text-align: left;
+		transition: background-color var(--motion-fast) var(--ease-out);
+	}
+
+	.completed-tag-list .task-row:hover {
+		background-color: var(--paper-raised);
+	}
+
+	.completed-tag-list .task-row.is-selected {
+		background-color: var(--terracotta-soft);
+	}
+
+	.completed-tag-list .task-title {
+		min-width: 0;
+		overflow: hidden;
+		color: var(--ink);
+		font-size: 0.9375rem;
+		font-weight: 500;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.completed-tag-list .task-meta {
+		flex-shrink: 0;
+		color: var(--ink-muted);
+		font-size: 0.75rem;
+		line-height: 1.3;
 	}
 
 	@media (max-width: 767px) {

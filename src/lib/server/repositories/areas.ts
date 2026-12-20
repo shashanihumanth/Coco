@@ -2,6 +2,7 @@ import { asc, count, eq } from 'drizzle-orm';
 import type { CocoDatabase } from '../db/connection';
 import { areas, projects, tasks } from '../db/schema';
 import { AREA_NAME_REQUIRED_MESSAGE, nameKey, validateName } from '#lib/domain/names';
+import { cleanupUnusedTags } from './tags';
 
 export interface AreaRecord {
 	id: number;
@@ -100,6 +101,7 @@ export function deleteArea(db: CocoDatabase, id: number): void {
 		const existing = tx.select({ id: areas.id }).from(areas).where(eq(areas.id, id)).get();
 		if (!existing) throw new AreaNotFoundError();
 		tx.delete(areas).where(eq(areas.id, id)).run();
+		cleanupUnusedTags(tx);
 	});
 }
 
