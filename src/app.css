@@ -1,0 +1,282 @@
+@import 'tailwindcss';
+
+@font-face {
+	font-family: 'Instrument Sans';
+	font-style: normal;
+	font-weight: 400 700;
+	font-display: swap;
+	src: url('/fonts/instrument-sans-latin.woff2') format('woff2');
+	unicode-range:
+		U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+		U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Instrument Sans';
+	font-style: normal;
+	font-weight: 400 700;
+	font-display: swap;
+	src: url('/fonts/instrument-sans-latin-ext.woff2') format('woff2');
+	unicode-range:
+		U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+		U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+		U+A720-A7FF;
+}
+
+@font-face {
+	font-family: 'Instrument Serif';
+	font-style: normal;
+	font-weight: 400;
+	font-display: swap;
+	src: url('/fonts/instrument-serif-400-latin.woff2') format('woff2');
+	unicode-range:
+		U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+		U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Instrument Serif';
+	font-style: normal;
+	font-weight: 400;
+	font-display: swap;
+	src: url('/fonts/instrument-serif-400-latin-ext.woff2') format('woff2');
+	unicode-range:
+		U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+		U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+		U+A720-A7FF;
+}
+
+@font-face {
+	font-family: 'Instrument Serif';
+	font-style: italic;
+	font-weight: 400;
+	font-display: swap;
+	src: url('/fonts/instrument-serif-400-italic-latin.woff2') format('woff2');
+	unicode-range:
+		U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+		U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Instrument Serif';
+	font-style: italic;
+	font-weight: 400;
+	font-display: swap;
+	src: url('/fonts/instrument-serif-400-italic-latin-ext.woff2') format('woff2');
+	unicode-range:
+		U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+		U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+		U+A720-A7FF;
+}
+
+:root {
+	color-scheme: light;
+
+	--paper: light-dark(#f7f2e8, #191512);
+	--paper-raised: light-dark(#fcf9f3, #201b17);
+	--paper-muted: light-dark(#f0e9dc, #14100e);
+	--paper-detail: light-dark(#f0e9dc, #1d1815);
+	--paper-inset: light-dark(#eae1d1, #28221d);
+
+	--ink: light-dark(#231e18, #f4ede2);
+	--ink-soft: light-dark(#574e43, #cfc3b2);
+	--ink-muted: light-dark(#6f6457, #9d9180);
+	--ink-inverse: light-dark(#fff9f1, #1a120e);
+
+	--rule: light-dark(#ded4c3, #352e27);
+	--rule-strong: light-dark(#8f8271, #6f6457);
+
+	--terracotta: light-dark(#a84126, #e98d6c);
+	--terracotta-deep: light-dark(#8c331d, #f2a88d);
+	--terracotta-ink: light-dark(#fff9f1, #1a120e);
+	--terracotta-soft: light-dark(#f3ded3, #3a241c);
+
+	--green: light-dark(#2e6b4e, #7cc4a0);
+	--green-soft: light-dark(#deebe1, #1c3328);
+	--red: light-dark(#b3261e, #f19184);
+	--red-soft: light-dark(#f7ddd8, #3b1f1b);
+
+	--focus: var(--terracotta);
+	--selection-bg: var(--terracotta-soft);
+	--selection-ink: var(--ink);
+
+	--radius-xs: 5px;
+	--radius-sm: 8px;
+	--radius-md: 12px;
+	--radius-lg: 18px;
+
+	--sidebar-width: 248px;
+	--detail-width: 400px;
+	--row-height: 44px;
+
+	--motion-fast: 150ms;
+	--motion-base: 180ms;
+	--motion-slow: 200ms;
+	--ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+	--shadow-keycap: 0 1px 0 rgba(35, 30, 24, 0.12);
+	--shadow-drawer: 0 18px 48px -18px rgba(20, 15, 10, 0.45), 0 2px 8px rgba(20, 15, 10, 0.12);
+	--shadow-paper: 0 1px 2px rgba(35, 30, 24, 0.05), 0 16px 40px -24px rgba(35, 30, 24, 0.28);
+
+	--grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+}
+
+:root[data-theme='dark'] {
+	color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+	color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme='light']) {
+		color-scheme: dark;
+	}
+}
+
+@theme inline {
+	--font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+	--font-serif: 'Instrument Serif', Georgia, serif;
+
+	--color-paper: var(--paper);
+	--color-paper-raised: var(--paper-raised);
+	--color-paper-muted: var(--paper-muted);
+	--color-paper-detail: var(--paper-detail);
+	--color-paper-inset: var(--paper-inset);
+	--color-ink: var(--ink);
+	--color-ink-soft: var(--ink-soft);
+	--color-ink-muted: var(--ink-muted);
+	--color-ink-inverse: var(--ink-inverse);
+	--color-rule: var(--rule);
+	--color-rule-strong: var(--rule-strong);
+	--color-terracotta: var(--terracotta);
+	--color-terracotta-deep: var(--terracotta-deep);
+	--color-terracotta-ink: var(--terracotta-ink);
+	--color-terracotta-soft: var(--terracotta-soft);
+	--color-green: var(--green);
+	--color-green-soft: var(--green-soft);
+	--color-red: var(--red);
+	--color-red-soft: var(--red-soft);
+}
+
+@layer base {
+	*,
+	*::before,
+	*::after {
+		box-sizing: border-box;
+	}
+
+	html,
+	body {
+		height: 100%;
+	}
+
+	body {
+		margin: 0;
+		background-color: var(--paper);
+		background-image: var(--grain);
+		color: var(--ink);
+		font-family: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+		font-size: 0.9375rem;
+		line-height: 1.5;
+		-webkit-font-smoothing: antialiased;
+		-moz-osx-font-smoothing: grayscale;
+		text-rendering: optimizeLegibility;
+	}
+
+	h1,
+	h2,
+	h3,
+	h4,
+	p,
+	figure,
+	blockquote,
+	dl,
+	dd {
+		margin: 0;
+	}
+
+	ul,
+	ol {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	button,
+	input,
+	textarea,
+	select {
+		font: inherit;
+		color: inherit;
+	}
+
+	button {
+		cursor: pointer;
+	}
+
+	a {
+		color: inherit;
+		text-decoration: none;
+	}
+
+	img,
+	svg {
+		display: block;
+	}
+
+	::selection {
+		background-color: var(--selection-bg);
+		color: var(--selection-ink);
+	}
+
+	:focus-visible {
+		outline: 2px solid var(--focus);
+		outline-offset: 2px;
+	}
+
+	:focus:not(:focus-visible) {
+		outline: none;
+	}
+
+	html {
+		scrollbar-color: var(--rule-strong) transparent;
+		accent-color: var(--terracotta);
+		caret-color: var(--terracotta);
+	}
+}
+
+@layer components {
+	.keycap {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 24px;
+		height: 24px;
+		padding: 0 7px;
+		border: 1px solid var(--rule);
+		border-radius: 5px;
+		background-color: var(--paper-raised);
+		box-shadow: var(--shadow-keycap);
+		color: var(--ink-soft);
+		font-size: 0.6875rem;
+		font-weight: 600;
+		line-height: 1;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html:focus-within {
+		scroll-behavior: auto;
+	}
+
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}
