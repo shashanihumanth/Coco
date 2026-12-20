@@ -16,6 +16,7 @@
 	import AppShell from '#lib/components/AppShell.svelte';
 	import DetailsPanel from '#lib/components/DetailsPanel.svelte';
 	import EmptyProject from '#lib/components/EmptyProject.svelte';
+	import OpenTaskRow from '#lib/components/OpenTaskRow.svelte';
 	import QuickAdd from '#lib/components/QuickAdd.svelte';
 	import { captureDefaults } from '#lib/domain/capture-context';
 	import { formatCompletedAt } from '#lib/domain/format-date';
@@ -655,6 +656,7 @@
 				bind:input={quickAddInput}
 				error={captureError}
 				{saving}
+				defaultLabel={`Adds to ${data.project.name}`}
 				onSubmit={() => void captureTask()}
 				onClose={closeQuickAdd}
 				onDraftChange={() => {
@@ -673,19 +675,7 @@
 			{:else}
 				<ul class="task-list" aria-label="Project Tasks">
 					{#each data.openTasks as task (task.id)}
-						<li>
-							<button
-								type="button"
-								class="task-row"
-								class:is-selected={selectedTaskId === task.id}
-								data-task-id={task.id}
-								aria-expanded={selectedTaskId === task.id}
-								aria-controls="task-details"
-								onclick={() => selectTask(task.id)}
-							>
-								<span class="task-title">{task.title}</span>
-							</button>
-						</li>
+						<OpenTaskRow {task} selected={selectedTaskId === task.id} onSelect={selectTask} />
 					{/each}
 				</ul>
 			{/if}

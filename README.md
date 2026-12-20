@@ -4,16 +4,20 @@ Coco is a local-first, single-user to-do app for tracking your work life on your
 
 ## What it does
 
-Coco currently runs as a local web app with a styled three-pane shell, an Inbox you can capture Tasks into, Areas and Projects, a Task detail panel, and a Completed view. Tags and the other views are not implemented yet.
+Coco currently runs as a local web app with a styled three-pane shell, an Inbox you can capture Tasks into, Areas and Projects, a Task detail panel, and Inbox, Today, Upcoming, All Tasks, and Completed views. Tags and Search are not implemented yet.
 
-- Captures Tasks: press `n` or use the **New Task** button, type a title, press Enter to save, and Esc to close. Quick-add stays open so you can capture several Tasks in a row. On a Project page, captured Tasks are assigned to that Project; everywhere else they land in the Inbox.
+- Captures Tasks: press `n` or use the **New Task** button, type a title, press Enter to save, and Esc to close. Quick-add stays open so you can capture several Tasks in a row. On a Project page captured Tasks are assigned to that Project; in Today they default to due today; everywhere else they land in the Inbox.
 - Organises work into Areas and Projects. Create Areas from the sidebar and rename or delete them; deleting an Area asks for confirmation showing its Project and Task counts and cascades to them. Areas never complete.
 - Creates Projects inside an Area, renames them, edits Markdown notes with a sanitized edit/preview toggle, moves them between Areas, completes or reopens them, and deletes them after a confirmation showing Task counts. Project names are trimmed and unique within their Area.
 - Shows Areas and their active Projects alphabetically in the sidebar. Area pages list their Projects alphabetically, and Project pages show open Tasks in manual order plus a collapsible Completed section.
 - Completes a Project together with its open Tasks in one transaction after confirmation when there are open Tasks; reopening a Project leaves its Tasks Completed. Completed Projects leave the sidebar and collect in a collapsible section of the Completed view.
-- Opens a selected Task in the detail panel (400px on desktop, full-screen on narrow windows) where you can edit the title, move the Task between Projects and the Inbox (appending it to the end of the destination), and edit a Markdown note with an edit/preview toggle; note previews render sanitized HTML with raw HTML and scripts stripped.
+- Opens a selected Task in the detail panel (400px on desktop, full-screen on narrow windows) where you can edit the title, move the Task between Projects and the Inbox (appending it to the end of the destination), set a Due date (calendar day and optional time) and Priority (None, Low, Medium, or High), and edit a Markdown note with an edit/preview toggle; note previews render sanitized HTML with raw HTML and scripts stripped.
+- Adds a one-level Checklist to an open Task in the detail panel: add, edit inline, reorder, tick or untick, and delete items. Checklist items stay with the Task, never appear as Task rows, and ticking every item leaves the Task open; Completed Tasks show their checklist read-only until reopened.
+- Task rows show due dates with locale-friendly labels (Today, Tomorrow, or the weekday inside the coming week) and mark Overdue Tasks at the end of their due day or after their due time.
+- Works from Today (open Tasks due today or Overdue), Upcoming (future-dated open Tasks grouped by day), and All Tasks (every open Task). Today and Upcoming sort by due date then Priority.
 - Completes Tasks, which moves them out of the Inbox or Project into Completed, newest completion first. Completed Tasks are read-only until reopened, and reopening appends them to the end of the Inbox or their Project.
 - Permanently deletes a Task only after a confirmation prompt.
+- Reopens the last-viewed view on launch, falling back to the Inbox on first launch.
 - Serves the built app on `127.0.0.1` only, in one Node process, and opens your browser.
 - Stores its SQLite database in your operating system's application-data directory, outside the repository.
 - Applies pending Drizzle migrations when it starts and exits with a clear error if the database or port is unavailable.

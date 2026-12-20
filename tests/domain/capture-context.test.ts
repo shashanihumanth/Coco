@@ -8,6 +8,9 @@ describe('quick-add context defaults', () => {
 
 	it('captures into the Inbox from every other view', () => {
 		expect(captureDefaults({ kind: 'inbox' })).toEqual({ projectId: null });
+		expect(captureDefaults({ kind: 'today' })).toEqual({ projectId: null });
+		expect(captureDefaults({ kind: 'upcoming' })).toEqual({ projectId: null });
+		expect(captureDefaults({ kind: 'all-tasks' })).toEqual({ projectId: null });
 		expect(captureDefaults({ kind: 'area' })).toEqual({ projectId: null });
 		expect(captureDefaults({ kind: 'completed' })).toEqual({ projectId: null });
 	});

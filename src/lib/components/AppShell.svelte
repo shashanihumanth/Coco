@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { tick, type Snippet } from 'svelte';
 	import { Menu } from '@lucide/svelte';
+	import type { ViewId } from '#lib/domain/last-view';
 	import type { SidebarAreaView } from '#lib/domain/view-types';
 	import AppSidebar from './AppSidebar.svelte';
 
 	interface Props {
-		current: 'inbox' | 'completed' | 'area' | 'project';
+		current: ViewId | 'area' | 'project';
 		currentId?: number;
 		areas?: SidebarAreaView[];
 		title: string;

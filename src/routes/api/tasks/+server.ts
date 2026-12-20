@@ -2,7 +2,7 @@ import { json } from '@sveltejs/kit';
 import { getDatabase } from '#lib/server/db';
 import { createTask } from '#lib/server/repositories/tasks';
 import { createTaskSchema } from '#lib/server/schemas/tasks';
-import { taskFailure } from '#lib/server/task-api';
+import { taskFailure, validationFields } from '#lib/server/task-api';
 import type { RequestHandler } from './$types';
 
 interface ApiError {
@@ -38,17 +38,14 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	const parsed = createTaskSchema.safeParse(body);
 	if (!parsed.success) {
-		const fields: Record<string, string> = {};
-		for (const issue of parsed.error.issues) {
-			const field = issue.path.length > 0 ? String(issue.path[0]) : 'title';
-			fields[field] ??= issue.message;
-		}
+		const fields = validationFields(parsed.error.issues);
 
 		return json(
 			{
 				ok: false,
 				error: {
-					message: fields.title ?? 'The Task could not be saved.',
+					message:
+						fields.title ?? parsed.error.issues[0]?.message ?? 'The Task could not be saved.',
 					fields
 				}
 			} satisfies ApiError,
@@ -60,7 +57,10 @@ export const POST: RequestHandler = async ({ request }) => {
 		const { db } = getDatabase();
 		const task = createTask(db, {
 			title: parsed.data.title,
-			projectId: parsed.data.projectId ?? null
+			projectId: parsed.data.projectId ?? null,
+			dueDate: parsed.data.dueDate,
+			dueTime: parsed.data.dueTime,
+			priority: parsed.data.priority
 		});
 		return json({ ok: true, task }, { status: 201 });
 	} catch (error) {
