@@ -380,6 +380,9 @@
 		await tick();
 		await performSearch(query);
 		await tick();
+		// Only restore focus if nothing else (for example the command palette) claimed it meanwhile.
+		const active = document.activeElement;
+		if (active && active !== document.body && active !== document.documentElement) return;
 		if (!removed && id !== null) {
 			document.querySelector<HTMLElement>(`#main-content [data-task-id="${id}"]`)?.focus();
 		} else {
