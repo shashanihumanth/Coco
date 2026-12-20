@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, isNotNull, isNull, max } from 'drizzle-orm';
 import type { CocoDatabase } from '../db/connection';
-import { tasks } from '../db/schema';
+import { projects, tasks } from '../db/schema';
 import { normalizeTaskTitle, validateTaskTitle } from '#lib/domain/task-title';
 
 export type Priority = 'none' | 'low' | 'medium' | 'high';
@@ -34,6 +34,15 @@ const taskColumns = {
 	createdAt: tasks.createdAt
 };
 
+export interface CreateTaskInput {
+	/** The captured title. It is stored trimmed. */
+	title: string;
+	/** The destination Project, or null/omitted for the Inbox. */
+	projectId?: number | null;
+	/** Clock injection point for deterministic tests. */
+	now?: Date;
+}
+
 export interface CreateInboxTaskInput {
 	/** The captured title. It is stored trimmed. */
 	title: string;
@@ -44,6 +53,7 @@ export interface CreateInboxTaskInput {
 export interface UpdateTaskInput {
 	title?: string;
 	notes?: string;
+	projectId?: number | null;
 }
 
 export interface LifecycleClock {
@@ -73,9 +83,12 @@ export class TaskStateError extends Error {
 }
 
 export class TaskValidationError extends Error {
-	constructor(message: string) {
+	readonly field: string;
+
+	constructor(message: string, field = 'title') {
 		super(message);
 		this.name = 'TaskValidationError';
+		this.field = field;
 	}
 }
 
@@ -101,27 +114,57 @@ export function listCompletedTasks(db: CocoDatabase): TaskRecord[] {
 		.all();
 }
 
+export function listProjectOpenTasks(db: CocoDatabase, projectId: number): TaskRecord[] {
+	return db
+		.select(taskColumns)
+		.from(tasks)
+		.where(and(eq(tasks.projectId, projectId), isNull(tasks.completedAt)))
+		.orderBy(asc(tasks.position), asc(tasks.id))
+		.all();
+}
+
+export function listProjectCompletedTasks(db: CocoDatabase, projectId: number): TaskRecord[] {
+	return db
+		.select(taskColumns)
+		.from(tasks)
+		.where(and(eq(tasks.projectId, projectId), isNotNull(tasks.completedAt)))
+		.orderBy(desc(tasks.completedAt), desc(tasks.id))
+		.all();
+}
+
 /**
- * Capture a Task into the Inbox.
+ * Capture a Task into the Inbox or an open Project.
  *
- * The Task is open and has no Project. It is appended to the end of the
- * Inbox's manual order, so a capture never reorders what is already there.
+ * The Task is open and is appended to the end of its destination's manual
+ * order, so a capture never reorders what is already there.
  */
-export function createInboxTask(db: CocoDatabase, input: CreateInboxTaskInput): CapturedTask {
+export function createTask(db: CocoDatabase, input: CreateTaskInput): CapturedTask {
 	const title = normalizeTaskTitle(input.title);
+	const projectId = input.projectId ?? null;
 	const createdAt = (input.now ?? new Date()).toISOString();
 
 	return db.transaction((tx) => {
+		if (projectId !== null) {
+			const project = tx
+				.select({ id: projects.id })
+				.from(projects)
+				.where(eq(projects.id, projectId))
+				.get();
+			if (!project) {
+				throw new TaskValidationError('That Project could not be found.', 'projectId');
+			}
+		}
+
 		const [last] = tx
 			.select({ position: max(tasks.position) })
 			.from(tasks)
-			.where(isNull(tasks.projectId))
+			.where(projectId === null ? isNull(tasks.projectId) : eq(tasks.projectId, projectId))
 			.all();
 
 		const inserted = tx
 			.insert(tasks)
 			.values({
-				projectId: null,
+				projectId,
 				title,
 				notes: '',
 				priority: 'none',
@@ -137,6 +180,20 @@ export function createInboxTask(db: CocoDatabase, input: CreateInboxTaskInput): 
 }
 
 /**
+ * Capture a Task into the Inbox.
+ *
+ * The Task is open and has no Project. It is appended to the end of the
+ * Inbox's manual order, so a capture never reorders what is already there.
+ */
+export function createInboxTask(db: CocoDatabase, input: CreateInboxTaskInput): CapturedTask {
+	return createTask(db, {
+		title: input.title,
+		projectId: null,
+		now: input.now
+	});
+}
+
+/**
  * Edit an open Task's title or Markdown note. Completed Tasks stay read-only
  * until they are reopened.
  */
@@ -146,7 +203,12 @@ export function updateTask(db: CocoDatabase, id: number, input: UpdateTaskInput)
 		if (!existing) throw new TaskNotFoundError();
 		if (existing.completedAt !== null) throw new TaskReadOnlyError();
 
-		const changes: Partial<UpdateTaskInput> = {};
+		const changes: {
+			title?: string;
+			notes?: string;
+			projectId?: number | null;
+			position?: number;
+		} = {};
 		if (input.title !== undefined) {
 			const validation = validateTaskTitle(input.title);
 			if (!validation.ok) throw new TaskValidationError(validation.message);
@@ -155,7 +217,32 @@ export function updateTask(db: CocoDatabase, id: number, input: UpdateTaskInput)
 		if (input.notes !== undefined) {
 			changes.notes = input.notes;
 		}
-		if (changes.title === undefined && changes.notes === undefined) {
+		if (input.projectId !== undefined) {
+			if (input.projectId !== null) {
+				const project = tx
+					.select({ id: projects.id })
+					.from(projects)
+					.where(eq(projects.id, input.projectId))
+					.get();
+				if (!project) {
+					throw new TaskValidationError('That Project could not be found.', 'projectId');
+				}
+			}
+			if (input.projectId !== existing.projectId) {
+				const [last] = tx
+					.select({ position: max(tasks.position) })
+					.from(tasks)
+					.where(
+						input.projectId === null
+							? isNull(tasks.projectId)
+							: eq(tasks.projectId, input.projectId)
+					)
+					.all();
+				changes.projectId = input.projectId;
+				changes.position = (last?.position ?? -1) + 1;
+			}
+		}
+		if (Object.keys(changes).length === 0) {
 			return existing;
 		}
 

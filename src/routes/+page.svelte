@@ -6,6 +6,7 @@
 	import DetailsPanel from '#lib/components/DetailsPanel.svelte';
 	import EmptyInbox from '#lib/components/EmptyInbox.svelte';
 	import QuickAdd from '#lib/components/QuickAdd.svelte';
+	import { captureDefaults } from '#lib/domain/capture-context';
 	import { validateTaskTitle } from '#lib/domain/task-title';
 	import type { PageData } from './$types';
 
@@ -80,7 +81,10 @@
 			const response = await fetch('/api/tasks', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ title: validation.title })
+				body: JSON.stringify({
+					title: validation.title,
+					...captureDefaults({ kind: 'inbox' })
+				})
 			});
 			const payload = await response.json();
 
@@ -129,6 +133,7 @@
 
 <AppShell
 	current="inbox"
+	areas={data.sidebarAreas}
 	title="Inbox"
 	countText={`${data.inbox.length} open`}
 	countAriaLabel={`${data.inbox.length} open Tasks`}
@@ -151,7 +156,11 @@
 
 	{#snippet panel()}
 		{#key selectedTask?.id ?? 0}
-			<DetailsPanel task={selectedTask} onClose={(removed) => void closeDetails(removed)} />
+			<DetailsPanel
+				task={selectedTask}
+				areas={data.sidebarAreas}
+				onClose={(removed) => void closeDetails(removed)}
+			/>
 		{/key}
 	{/snippet}
 

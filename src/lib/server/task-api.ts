@@ -45,7 +45,7 @@ export function taskFailure(error: unknown) {
 	if (error instanceof TaskReadOnlyError) return apiError(409, error.message);
 	if (error instanceof TaskStateError) return apiError(409, error.message);
 	if (error instanceof TaskValidationError) {
-		return apiError(400, error.message, { title: error.message });
+		return apiError(400, error.message, { [error.field]: error.message });
 	}
 	return apiError(500, 'Coco could not update that Task.');
 }

@@ -4,11 +4,15 @@ Coco is a local-first, single-user to-do app for tracking your work life on your
 
 ## What it does
 
-Coco currently runs as a local web app with a styled three-pane shell, an Inbox you can capture Tasks into, a Task detail panel, and a Completed view. Projects, Areas, Tags and the other views are not implemented yet.
+Coco currently runs as a local web app with a styled three-pane shell, an Inbox you can capture Tasks into, Areas and Projects, a Task detail panel, and a Completed view. Tags and the other views are not implemented yet.
 
-- Captures Tasks into the Inbox: press `n` or use the **New Task** button, type a title, press Enter to save, and Esc to close. Quick-add stays open so you can capture several Tasks in a row.
-- Opens a selected Task in the detail panel (400px on desktop, full-screen on narrow windows) where you can edit the title and a Markdown note with an edit/preview toggle; note previews render sanitized HTML with raw HTML and scripts stripped.
-- Completes Tasks, which moves them out of the Inbox into Completed, newest completion first. Completed Tasks are read-only until reopened, and reopening appends them to the end of the Inbox.
+- Captures Tasks: press `n` or use the **New Task** button, type a title, press Enter to save, and Esc to close. Quick-add stays open so you can capture several Tasks in a row. On a Project page, captured Tasks are assigned to that Project; everywhere else they land in the Inbox.
+- Organises work into Areas and Projects. Create Areas from the sidebar and rename or delete them; deleting an Area asks for confirmation showing its Project and Task counts and cascades to them. Areas never complete.
+- Creates Projects inside an Area, renames them, edits Markdown notes with a sanitized edit/preview toggle, moves them between Areas, completes or reopens them, and deletes them after a confirmation showing Task counts. Project names are trimmed and unique within their Area.
+- Shows Areas and their active Projects alphabetically in the sidebar. Area pages list their Projects alphabetically, and Project pages show open Tasks in manual order plus a collapsible Completed section.
+- Completes a Project together with its open Tasks in one transaction after confirmation when there are open Tasks; reopening a Project leaves its Tasks Completed. Completed Projects leave the sidebar and collect in a collapsible section of the Completed view.
+- Opens a selected Task in the detail panel (400px on desktop, full-screen on narrow windows) where you can edit the title, move the Task between Projects and the Inbox (appending it to the end of the destination), and edit a Markdown note with an edit/preview toggle; note previews render sanitized HTML with raw HTML and scripts stripped.
+- Completes Tasks, which moves them out of the Inbox or Project into Completed, newest completion first. Completed Tasks are read-only until reopened, and reopening appends them to the end of the Inbox or their Project.
 - Permanently deletes a Task only after a confirmation prompt.
 - Serves the built app on `127.0.0.1` only, in one Node process, and opens your browser.
 - Stores its SQLite database in your operating system's application-data directory, outside the repository.

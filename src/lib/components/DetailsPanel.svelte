@@ -14,9 +14,11 @@
 	import { formatCompletedAt } from '#lib/domain/format-date';
 	import { renderMarkdown } from '#lib/domain/markdown';
 	import { validateTaskTitle } from '#lib/domain/task-title';
+	import type { SidebarAreaView } from '#lib/domain/view-types';
 
 	interface TaskDetail {
 		id: number;
+		projectId: number | null;
 		title: string;
 		notes: string;
 		completedAt: string | null;
@@ -24,10 +26,11 @@
 
 	interface Props {
 		task?: TaskDetail | null;
+		areas?: SidebarAreaView[];
 		onClose?: (removed?: boolean) => void;
 	}
 
-	let { task = null, onClose = () => {} }: Props = $props();
+	let { task = null, areas = [], onClose = () => {} }: Props = $props();
 
 	let titleDraft = $state(untrack(() => task?.title ?? ''));
 	let titleError = $state<string | null>(null);
@@ -41,6 +44,8 @@
 
 	let busy = $state(false);
 	let actionError = $state<string | null>(null);
+	let projectError = $state<string | null>(null);
+	let projectSaving = $state(false);
 	let confirmingDelete = $state(false);
 	let deleteButton: HTMLButtonElement | undefined = $state();
 	let cancelDeleteButton: HTMLButtonElement | undefined = $state();
@@ -157,6 +162,39 @@
 			noteError = 'Coco could not reach the server. Try again.';
 		} finally {
 			noteSaving = false;
+		}
+	}
+
+	async function changeProject(event: Event) {
+		if (!task || isCompleted || projectSaving) return;
+		const select = event.currentTarget as HTMLSelectElement;
+		const projectId = select.value === '' ? null : Number(select.value);
+		if (projectId === task.projectId) return;
+
+		await settlePendingTitle();
+		if (projectSaving) return;
+
+		projectSaving = true;
+		projectError = null;
+		try {
+			const response = await fetch(`/api/tasks/${task.id}`, {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ projectId })
+			});
+			const payload = await readJson(response);
+			if (!response.ok) {
+				projectError = failureMessage(payload, 'Coco could not move that Task.', 'projectId');
+				select.value = task.projectId === null ? '' : String(task.projectId);
+				return;
+			}
+			await invalidateAll();
+			onClose(true);
+		} catch {
+			projectError = 'Coco could not reach the server. Try again.';
+			select.value = task.projectId === null ? '' : String(task.projectId);
+		} finally {
+			projectSaving = false;
 		}
 	}
 
@@ -328,6 +366,40 @@
 						</p>
 					{/if}
 				</form>
+
+				<section class="detail-section" aria-labelledby="detail-project-heading">
+					<label class="field-label" id="detail-project-heading" for="detail-project-select">
+						Project
+					</label>
+					<select
+						id="detail-project-select"
+						class="project-select"
+						value={task.projectId === null ? '' : String(task.projectId)}
+						disabled={projectSaving || busy}
+						aria-invalid={projectError ? 'true' : undefined}
+						aria-describedby={projectError ? 'detail-project-error' : 'detail-project-hint'}
+						onchange={(event) => void changeProject(event)}
+					>
+						<option value="">Inbox</option>
+						{#each areas as area (area.id)}
+							<optgroup label={area.name}>
+								{#each area.projects as project (project.id)}
+									<option value={String(project.id)}>{project.name}</option>
+								{/each}
+							</optgroup>
+						{/each}
+					</select>
+					{#if projectError}
+						<p id="detail-project-error" class="field-error" role="alert">
+							<CircleAlert size={15} aria-hidden="true" />
+							<span>{projectError}</span>
+						</p>
+					{:else}
+						<p id="detail-project-hint" class="field-hint">
+							Moving a Task appends it to the end of the destination.
+						</p>
+					{/if}
+				</section>
 
 				<section class="detail-section" aria-labelledby="note-heading">
 					<div class="note-heading-row">
@@ -650,6 +722,26 @@
 	.toggle-button[aria-pressed='true'] {
 		background-color: var(--terracotta-soft);
 		color: var(--terracotta-deep);
+	}
+
+	.project-select {
+		width: 100%;
+		height: 40px;
+		padding: 0 12px;
+		border: 1px solid var(--rule-strong);
+		border-radius: 8px;
+		background-color: var(--paper-raised);
+		color: var(--ink);
+		font-size: 0.875rem;
+	}
+
+	.project-select[aria-invalid='true'] {
+		border-color: var(--red);
+	}
+
+	.project-select:disabled {
+		cursor: not-allowed;
+		opacity: 0.65;
 	}
 
 	.note-input {

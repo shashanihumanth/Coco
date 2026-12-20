@@ -1,10 +1,13 @@
 <script lang="ts">
 	import { tick, type Snippet } from 'svelte';
 	import { Menu } from '@lucide/svelte';
+	import type { SidebarAreaView } from '#lib/domain/view-types';
 	import AppSidebar from './AppSidebar.svelte';
 
 	interface Props {
-		current: 'inbox' | 'completed';
+		current: 'inbox' | 'completed' | 'area' | 'project';
+		currentId?: number;
+		areas?: SidebarAreaView[];
 		title: string;
 		countText: string;
 		countAriaLabel: string;
@@ -13,7 +16,17 @@
 		children: Snippet;
 	}
 
-	let { current, title, countText, countAriaLabel, actions, panel, children }: Props = $props();
+	let {
+		current,
+		currentId,
+		areas = [],
+		title,
+		countText,
+		countAriaLabel,
+		actions,
+		panel,
+		children
+	}: Props = $props();
 
 	let sidebarOpen = $state(false);
 	let menuButton: HTMLButtonElement | undefined = $state();
@@ -53,7 +66,13 @@
 <a class="skip-link" href="#main-content">Skip to content</a>
 
 <div class="app-shell">
-	<AppSidebar {current} open={sidebarOpen} onClose={() => void closeSidebar()} />
+	<AppSidebar
+		{current}
+		{currentId}
+		{areas}
+		open={sidebarOpen}
+		onClose={() => void closeSidebar()}
+	/>
 
 	{#if sidebarOpen}
 		<button
