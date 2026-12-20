@@ -10,6 +10,7 @@
 	title="Upcoming"
 	groups={data.groups}
 	areas={data.sidebarAreas}
+	tags={data.tags}
 	listAriaLabel="Upcoming Tasks"
 	emptyTitle="Nothing coming up."
 	emptyCopy="Tasks with a future due date appear here, grouped by day. Set a due date in any Task's details to plan ahead."

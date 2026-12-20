@@ -12,25 +12,31 @@
 		Lock,
 		Plus,
 		Search,
+		Tag as TagIcon,
 		X
 	} from '@lucide/svelte';
 	import { AREA_NAME_REQUIRED_MESSAGE, validateName } from '#lib/domain/names';
 	import type { SidebarAreaView } from '#lib/domain/view-types';
 	import CoconutMark from './CoconutMark.svelte';
 	import type { ViewId } from '#lib/domain/last-view';
+	import type { TagRecord } from '#lib/server/repositories/tags';
 
 	let {
 		open = false,
 		onClose,
 		current = 'inbox',
 		currentId,
-		areas = []
+		areas = [],
+		currentTagId = null,
+		tags = []
 	}: {
 		open?: boolean;
 		onClose?: () => void;
-		current?: ViewId | 'area' | 'project';
+		current?: ViewId | 'area' | 'project' | 'tag';
 		currentId?: number;
 		areas?: SidebarAreaView[];
+		currentTagId?: number | null;
+		tags?: TagRecord[];
 	} = $props();
 
 	let areaFormOpen = $state(false);
@@ -288,7 +294,26 @@
 
 	<section class="nav-section" aria-labelledby="tags-heading">
 		<h2 id="tags-heading" class="section-label">Tags</h2>
-		<p class="section-empty">No Tags yet</p>
+		{#if tags.length === 0}
+			<p class="section-empty">No Tags yet. Type #tag in quick-add to create one.</p>
+		{:else}
+			<ul class="nav-list">
+				{#each tags as tag (tag.id)}
+					<li>
+						<a
+							href={resolve('/tags/[id]', { id: String(tag.id) })}
+							class="nav-item"
+							class:is-active={current === 'tag' && currentTagId === tag.id}
+							aria-current={current === 'tag' && currentTagId === tag.id ? 'page' : undefined}
+							onclick={() => onClose?.()}
+						>
+							<TagIcon size={18} aria-hidden="true" />
+							<span>{tag.name}</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+		{/if}
 	</section>
 
 	<div class="sidebar-footer">

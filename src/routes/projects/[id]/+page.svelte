@@ -22,6 +22,8 @@
 	import { formatCompletedAt } from '#lib/domain/format-date';
 	import { renderMarkdown } from '#lib/domain/markdown';
 	import { PROJECT_NAME_REQUIRED_MESSAGE, validateName } from '#lib/domain/names';
+	import { parseQuickAddInput } from '#lib/domain/quick-add';
+	import { extractInlineTags } from '#lib/domain/tags';
 	import { validateTaskTitle } from '#lib/domain/task-title';
 	import type { PageData } from './$types';
 
@@ -31,9 +33,14 @@
 	let quickAddInput: HTMLInputElement | undefined = $state();
 	let quickAddOpen = $state(false);
 	let draft = $state('');
+	let dismissedDueText = $state<string | null>(null);
 	let captureError = $state<string | null>(null);
 	let saving = $state(false);
 	let selectedTaskId = $state<number | null>(null);
+
+	const extractedDraft = $derived(extractInlineTags(draft));
+	const parsedDraft = $derived(parseQuickAddInput(extractedDraft.title, new Date()));
+	const showParsedDue = $derived(parsedDraft.dueDate !== null && dismissedDueText !== draft);
 
 	let editingProject = $state(false);
 	let editName = $state('');
@@ -118,8 +125,22 @@
 	function closeQuickAdd() {
 		quickAddOpen = false;
 		draft = '';
+		dismissedDueText = null;
 		captureError = null;
 		void tick().then(() => newTaskButton?.focus());
+	}
+
+	function clearCaptureError() {
+		if (captureError) {
+			captureError = null;
+		}
+		if (dismissedDueText !== null) {
+			dismissedDueText = null;
+		}
+	}
+
+	function removeParsedDue() {
+		dismissedDueText = draft;
 	}
 
 	function handleKeydown(event: KeyboardEvent) {
@@ -137,7 +158,11 @@
 
 	async function captureTask() {
 		if (saving) return;
-		const validation = validateTaskTitle(draft);
+		const extracted = extractInlineTags(draft);
+		const parsed = parseQuickAddInput(extracted.title, new Date());
+		const useParsedDue = parsed.dueDate !== null && dismissedDueText !== draft;
+		const rawTitle = useParsedDue ? parsed.title : extracted.title;
+		const validation = validateTaskTitle(rawTitle);
 		if (!validation.ok) {
 			captureError = validation.message;
 			return;
@@ -145,24 +170,41 @@
 
 		saving = true;
 		try {
+			const body: {
+				title: string;
+				dueDate?: string;
+				dueTime?: string;
+				projectId?: number | null;
+				tagNames?: string[];
+			} = {
+				title: validation.title,
+				...captureDefaults({ kind: 'project', projectId: data.project.id })
+			};
+			if (useParsedDue && parsed.dueDate) {
+				body.dueDate = parsed.dueDate;
+				if (parsed.dueTime) body.dueTime = parsed.dueTime;
+			}
+			if (extracted.tags.length > 0) {
+				body.tagNames = extracted.tags;
+			}
 			const response = await fetch('/api/tasks', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({
-					title: validation.title,
-					...captureDefaults({ kind: 'project', projectId: data.project.id })
-				})
+				body: JSON.stringify(body)
 			});
 			const payload = await readJson(response);
 			if (!response.ok) {
 				captureError =
 					payload?.error?.fields?.title ??
 					payload?.error?.fields?.projectId ??
+					payload?.error?.fields?.dueDate ??
+					payload?.error?.fields?.tagNames ??
 					payload?.error?.message ??
 					'Coco could not save that Task.';
 				return;
 			}
 			draft = '';
+			dismissedDueText = null;
 			captureError = null;
 			await invalidateAll();
 			await tick();
@@ -362,6 +404,7 @@
 	current="project"
 	currentId={data.project.id}
 	areas={data.sidebarAreas}
+	tags={data.tags}
 	title={data.project.name}
 	countText={`${data.openTasks.length} open`}
 	countAriaLabel={`${data.openTasks.length} open Tasks`}
@@ -656,12 +699,13 @@
 				bind:input={quickAddInput}
 				error={captureError}
 				{saving}
-				defaultLabel={`Adds to ${data.project.name}`}
+				defaultLabel={showParsedDue ? null : `Adds to ${data.project.name}`}
+				parsedDueDate={showParsedDue ? parsedDraft.dueDate : null}
+				parsedDueTime={showParsedDue ? parsedDraft.dueTime : null}
 				onSubmit={() => void captureTask()}
 				onClose={closeQuickAdd}
-				onDraftChange={() => {
-					if (captureError) captureError = null;
-				}}
+				onDraftChange={clearCaptureError}
+				onRemoveParsedDue={removeParsedDue}
 			/>
 		</section>
 

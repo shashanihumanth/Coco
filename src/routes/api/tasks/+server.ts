@@ -60,7 +60,8 @@ export const POST: RequestHandler = async ({ request }) => {
 			projectId: parsed.data.projectId ?? null,
 			dueDate: parsed.data.dueDate,
 			dueTime: parsed.data.dueTime,
-			priority: parsed.data.priority
+			priority: parsed.data.priority,
+			tagNames: parsed.data.tagNames
 		});
 		return json({ ok: true, task }, { status: 201 });
 	} catch (error) {

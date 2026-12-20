@@ -17,8 +17,10 @@
 	import { PRIORITIES, PRIORITY_LABELS, type Priority } from '#lib/domain/priority';
 	import { validateTaskTitle } from '#lib/domain/task-title';
 	import type { SidebarAreaView } from '#lib/domain/view-types';
+	import type { TagRecord } from '#lib/server/repositories/tags';
 	import type { ChecklistItemRecord } from '#lib/server/repositories/tasks';
 	import ChecklistSection from './ChecklistSection.svelte';
+	import TagsSection from './TagsSection.svelte';
 
 	interface TaskDetail {
 		id: number;
@@ -30,6 +32,7 @@
 		priority: Priority;
 		completedAt: string | null;
 		checklist: ChecklistItemRecord[];
+		tags: TagRecord[];
 	}
 
 	interface Props {
@@ -454,6 +457,8 @@
 					<ChecklistSection taskId={task.id} items={task.checklist} readOnly />
 				{/if}
 
+				<TagsSection taskId={task.id} tags={task.tags} readOnly />
+
 				<p class="read-only-copy">Completed Tasks are read-only until reopened.</p>
 
 				<div class="detail-actions">
@@ -599,6 +604,8 @@
 						</p>
 					{/if}
 				</div>
+
+				<TagsSection taskId={task.id} tags={task.tags} />
 
 				<section class="detail-section" aria-labelledby="note-heading">
 					<div class="note-heading-row">

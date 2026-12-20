@@ -3,12 +3,15 @@
 	import { Menu } from '@lucide/svelte';
 	import type { ViewId } from '#lib/domain/last-view';
 	import type { SidebarAreaView } from '#lib/domain/view-types';
+	import type { TagRecord } from '#lib/server/repositories/tags';
 	import AppSidebar from './AppSidebar.svelte';
 
 	interface Props {
-		current: ViewId | 'area' | 'project';
+		current: ViewId | 'area' | 'project' | 'tag';
 		currentId?: number;
 		areas?: SidebarAreaView[];
+		currentTagId?: number | null;
+		tags?: TagRecord[];
 		title: string;
 		countText: string;
 		countAriaLabel: string;
@@ -21,6 +24,8 @@
 		current,
 		currentId,
 		areas = [],
+		currentTagId = null,
+		tags = [],
 		title,
 		countText,
 		countAriaLabel,
@@ -71,6 +76,8 @@
 		{current}
 		{currentId}
 		{areas}
+		{currentTagId}
+		{tags}
 		open={sidebarOpen}
 		onClose={() => void closeSidebar()}
 	/>
