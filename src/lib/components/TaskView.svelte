@@ -4,6 +4,7 @@
 	import { Plus } from '@lucide/svelte';
 	import type { Priority } from '#lib/domain/priority';
 	import { validateTaskTitle } from '#lib/domain/task-title';
+	import type { ChecklistItemRecord } from '#lib/server/repositories/tasks';
 	import AppShell from './AppShell.svelte';
 	import DetailsPanel from './DetailsPanel.svelte';
 	import EmptyView from './EmptyView.svelte';
@@ -23,6 +24,7 @@
 		createdAt: string;
 		dueLabel: string | null;
 		overdue: boolean;
+		checklist: ChecklistItemRecord[];
 	}
 
 	interface TaskGroup {
