@@ -16,6 +16,7 @@
 	import EmptyView from './EmptyView.svelte';
 	import OpenTaskRow from './OpenTaskRow.svelte';
 	import QuickAdd from './QuickAdd.svelte';
+	import TaskList from './TaskList.svelte';
 
 	interface RowTask {
 		id: number;
@@ -363,11 +364,14 @@
 			{/each}
 		</div>
 	{:else}
-		<ul class="task-list" aria-label={listAriaLabel}>
-			{#each tasks as task (task.id)}
-				<OpenTaskRow {task} selected={selectedTaskId === task.id} onSelect={selectTask} />
-			{/each}
-		</ul>
+		<TaskList
+			{tasks}
+			{listAriaLabel}
+			reorderable={current === 'inbox'}
+			projectId={null}
+			{selectedTaskId}
+			onSelect={selectTask}
+		/>
 	{/if}
 </AppShell>
 

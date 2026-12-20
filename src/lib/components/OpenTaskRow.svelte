@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { GripVertical } from '@lucide/svelte';
 	import { PRIORITY_LABELS, type Priority } from '#lib/domain/priority';
 
 	interface RowTask {
@@ -13,15 +14,75 @@
 		task: RowTask;
 		selected?: boolean;
 		onSelect?: (id: number) => void;
+		reorderable?: boolean;
+		dragging?: boolean;
+		dropPlacement?: 'before' | 'after' | null;
+		onDragStart?: (id: number, event: DragEvent) => void;
+		onDragOver?: (id: number, event: DragEvent) => void;
+		onDrop?: (id: number, event: DragEvent) => void;
+		onDragEnd?: () => void;
+		onMove?: (id: number, delta: number) => void;
 	}
 
-	let { task, selected = false, onSelect = () => {} }: Props = $props();
+	let {
+		task,
+		selected = false,
+		onSelect = () => {},
+		reorderable = false,
+		dragging = false,
+		dropPlacement = null,
+		onDragStart = () => {},
+		onDragOver = () => {},
+		onDrop = () => {},
+		onDragEnd = () => {},
+		onMove = () => {}
+	}: Props = $props();
 
 	const hasMeta = $derived(task.priority !== 'none' || task.dueLabel !== null);
 	const metaId = $derived(`task-meta-${task.id}`);
+
+	function handleReorderKeydown(event: KeyboardEvent) {
+		if (event.metaKey || event.ctrlKey || event.altKey) return;
+		if (event.key === 'ArrowUp') {
+			event.preventDefault();
+			onMove(task.id, -1);
+		} else if (event.key === 'ArrowDown') {
+			event.preventDefault();
+			onMove(task.id, 1);
+		}
+	}
 </script>
 
-<li>
+<li
+	class="task-item"
+	class:is-dragging={dragging}
+	class:is-drop-before={dropPlacement === 'before'}
+	class:is-drop-after={dropPlacement === 'after'}
+	data-task-row-id={task.id}
+	ondragover={(event) => {
+		if (reorderable) onDragOver(task.id, event);
+	}}
+	ondrop={(event) => {
+		if (reorderable) onDrop(task.id, event);
+	}}
+>
+	{#if reorderable}
+		<button
+			type="button"
+			class="drag-handle"
+			draggable="true"
+			data-reorder-handle={task.id}
+			aria-label={`Reorder ${task.title}`}
+			aria-describedby="reorder-instructions"
+			aria-keyshortcuts="ArrowUp ArrowDown"
+			title="Drag to reorder, or use Arrow Up and Arrow Down"
+			ondragstart={(event) => onDragStart(task.id, event)}
+			ondragend={() => onDragEnd()}
+			onkeydown={handleReorderKeydown}
+		>
+			<GripVertical size={16} aria-hidden="true" />
+		</button>
+	{/if}
 	<button
 		type="button"
 		class="task-row"
@@ -50,16 +111,80 @@
 </li>
 
 <style>
+	.task-item {
+		position: relative;
+		display: flex;
+		align-items: center;
+		width: 100%;
+		height: var(--row-height);
+		border-bottom: 1px solid var(--rule);
+		border-radius: var(--radius-xs, 5px);
+		transition: opacity var(--motion-fast) var(--ease-out);
+	}
+
+	.task-item.is-dragging {
+		opacity: 0.55;
+	}
+
+	.task-item.is-drop-before::before,
+	.task-item.is-drop-after::before {
+		content: '';
+		position: absolute;
+		left: 8px;
+		right: 8px;
+		z-index: 2;
+		height: 2px;
+		border-radius: 999px;
+		background-color: var(--terracotta);
+		pointer-events: none;
+	}
+
+	.task-item.is-drop-before::before {
+		top: -1px;
+	}
+
+	.task-item.is-drop-after::before {
+		bottom: -1px;
+	}
+
+	.drag-handle {
+		display: inline-flex;
+		flex-shrink: 0;
+		align-items: center;
+		justify-content: center;
+		width: 28px;
+		height: 36px;
+		margin-left: 2px;
+		padding: 0;
+		border: 0;
+		border-radius: var(--radius-xs, 5px);
+		background-color: transparent;
+		color: var(--ink-muted);
+		cursor: grab;
+		transition:
+			background-color var(--motion-fast) var(--ease-out),
+			color var(--motion-fast) var(--ease-out);
+	}
+
+	.drag-handle:hover {
+		background-color: var(--paper-raised);
+		color: var(--ink-soft);
+	}
+
+	.drag-handle:active {
+		cursor: grabbing;
+	}
+
 	.task-row {
 		display: flex;
+		flex: 1;
 		align-items: center;
 		justify-content: space-between;
 		gap: 12px;
-		width: 100%;
-		height: var(--row-height);
+		min-width: 0;
+		height: 100%;
 		padding: 0 8px;
 		border: 0;
-		border-bottom: 1px solid var(--rule);
 		border-radius: var(--radius-xs, 5px);
 		background-color: transparent;
 		text-align: left;
@@ -117,6 +242,11 @@
 	@media (max-width: 480px) {
 		.task-row {
 			gap: 8px;
+		}
+
+		.drag-handle {
+			width: 36px;
+			height: 36px;
 		}
 
 		.task-meta {

@@ -86,3 +86,21 @@ export const updateTaskSchema = z
 			message: 'Send a title, Note, Project, due date, or Priority to update.'
 		}
 	);
+
+/**
+ * Request shape for replacing the manual order of open Tasks in the Inbox or
+ * a Project.
+ */
+export const reorderTasksSchema = z.object({
+	projectId: z
+		.number({ error: 'Choose a Project for this Task order.' })
+		.int()
+		.positive()
+		.nullable()
+		.optional(),
+	taskIds: z
+		.array(z.number({ error: 'Choose valid Tasks to reorder.' }).int().positive(), {
+			error: 'Send the ordered Task ids.'
+		})
+		.min(1, { message: 'Send the ordered Task ids.' })
+});

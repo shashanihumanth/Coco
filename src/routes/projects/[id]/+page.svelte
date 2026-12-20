@@ -16,8 +16,8 @@
 	import AppShell from '#lib/components/AppShell.svelte';
 	import DetailsPanel from '#lib/components/DetailsPanel.svelte';
 	import EmptyProject from '#lib/components/EmptyProject.svelte';
-	import OpenTaskRow from '#lib/components/OpenTaskRow.svelte';
 	import QuickAdd from '#lib/components/QuickAdd.svelte';
+	import TaskList from '#lib/components/TaskList.svelte';
 	import { captureDefaults } from '#lib/domain/capture-context';
 	import { formatCompletedAt } from '#lib/domain/format-date';
 	import { renderMarkdown } from '#lib/domain/markdown';
@@ -717,11 +717,14 @@
 					hasCompleted={data.completedTasks.length > 0}
 				/>
 			{:else}
-				<ul class="task-list" aria-label="Project Tasks">
-					{#each data.openTasks as task (task.id)}
-						<OpenTaskRow {task} selected={selectedTaskId === task.id} onSelect={selectTask} />
-					{/each}
-				</ul>
+				<TaskList
+					tasks={data.openTasks}
+					listAriaLabel="Project Tasks"
+					reorderable
+					projectId={data.project.id}
+					{selectedTaskId}
+					onSelect={selectTask}
+				/>
 			{/if}
 		</section>
 

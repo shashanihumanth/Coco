@@ -83,7 +83,7 @@ test('Enter saves a trimmed Task, clears the input and keeps quick-add open', as
 	await input.fill('   Draft the brief   ');
 	await input.press('Enter');
 
-	await expect(page.getByRole('button', { name: 'Draft the brief' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Draft the brief', exact: true })).toBeVisible();
 	await expect(input).toHaveValue('');
 	await expect(input).toBeFocused();
 	await expect(quickAdd(page)).toBeVisible();
@@ -112,16 +112,16 @@ test('captured Tasks are appended to the end of the Inbox and survive a restart'
 	const before = await page.locator('.task-title').allTextContents();
 
 	await capture(page, 'Appended first');
-	await expect(page.getByRole('button', { name: 'Appended first' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Appended first', exact: true })).toBeVisible();
 	await capture(page, 'Appended second');
-	await expect(page.getByRole('button', { name: 'Appended second' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Appended second', exact: true })).toBeVisible();
 
 	const after = await page.locator('.task-title').allTextContents();
 	expect(after.slice(before.length)).toEqual(['Appended first', 'Appended second']);
 
 	await page.reload();
-	await expect(page.getByRole('button', { name: 'Appended first' })).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Appended second' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Appended first', exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Appended second', exact: true })).toBeVisible();
 
 	const reloaded = await page.locator('.task-title').allTextContents();
 	expect(reloaded.slice(before.length)).toEqual(['Appended first', 'Appended second']);
@@ -157,9 +157,11 @@ test('quick-add and Task rows are keyboard-operable with visible focus and AA co
 
 	await input.fill('Keyboard operated Task');
 	await input.press('Enter');
-	await expect(page.getByRole('button', { name: 'Keyboard operated Task' })).toBeVisible();
+	await expect(
+		page.getByRole('button', { name: 'Keyboard operated Task', exact: true })
+	).toBeVisible();
 
-	const row = page.getByRole('button', { name: 'Keyboard operated Task' });
+	const row = page.getByRole('button', { name: 'Keyboard operated Task', exact: true });
 	await row.focus();
 	const rowFocus = await page.evaluate(() => {
 		const active = document.activeElement as HTMLElement;
