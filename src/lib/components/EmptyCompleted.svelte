@@ -10,8 +10,8 @@
 	</div>
 	<h2 id="empty-completed-title" class="empty-title">Nothing completed yet.</h2>
 	<p class="empty-copy">
-		Finished Tasks collect here, newest first. Complete a Task in your Inbox and it will land on
-		this list, ready to review or reopen.
+		Finished Tasks and Projects collect here. Complete a Task or Project and it will land on this
+		list, ready to review or reopen.
 	</p>
 	<a class="empty-action" href={resolve('/')}>
 		<span>Open Inbox</span>

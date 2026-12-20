@@ -30,6 +30,12 @@ export const createTaskSchema = z
 			.string({ error: 'A Task title is required.' })
 			.transform((value) => normalizeTaskTitle(value))
 			.refine((title) => title.length > 0, { message: EMPTY_TASK_TITLE_MESSAGE }),
+		projectId: z
+			.number({ error: 'Choose a Project for this Task.' })
+			.int()
+			.positive()
+			.nullable()
+			.optional(),
 		dueDate: dueDateSchema.optional(),
 		dueTime: dueTimeSchema.optional(),
 		priority: prioritySchema.optional()
@@ -56,6 +62,12 @@ export const updateTaskSchema = z
 			.refine((title) => title.length > 0, { message: EMPTY_TASK_TITLE_MESSAGE })
 			.optional(),
 		notes: z.string({ error: 'A Note must be text.' }).optional(),
+		projectId: z
+			.number({ error: 'Choose a Project for this Task.' })
+			.int()
+			.positive()
+			.nullable()
+			.optional(),
 		dueDate: dueDateSchema.optional(),
 		dueTime: dueTimeSchema.optional(),
 		priority: prioritySchema.optional()
@@ -64,10 +76,11 @@ export const updateTaskSchema = z
 		(value) =>
 			value.title !== undefined ||
 			value.notes !== undefined ||
+			value.projectId !== undefined ||
 			value.dueDate !== undefined ||
 			value.dueTime !== undefined ||
 			value.priority !== undefined,
 		{
-			message: 'Send a title, Note, due date, or Priority to update.'
+			message: 'Send a title, Note, Project, due date, or Priority to update.'
 		}
 	);

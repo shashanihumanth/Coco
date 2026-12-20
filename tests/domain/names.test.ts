@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { isValidName, nameKey, trimName } from '#lib/domain/names';
+import {
+	AREA_NAME_REQUIRED_MESSAGE,
+	PROJECT_NAME_REQUIRED_MESSAGE,
+	isValidName,
+	nameKey,
+	trimName,
+	validateName
+} from '#lib/domain/names';
 
 describe('name rules', () => {
 	it('trims surrounding whitespace from a name', () => {
@@ -20,5 +27,23 @@ describe('name rules', () => {
 
 	it('treats canonically equivalent unicode names as the same key', () => {
 		expect(nameKey('Cafe\u0301')).toBe(nameKey('Caf\u00e9'));
+	});
+
+	it('returns a trimmed Area name when it is valid', () => {
+		expect(validateName('  Client A  ', AREA_NAME_REQUIRED_MESSAGE)).toEqual({
+			ok: true,
+			name: 'Client A'
+		});
+	});
+
+	it('rejects an empty Area or Project name with a message that names the entity', () => {
+		expect(validateName('   ', AREA_NAME_REQUIRED_MESSAGE)).toEqual({
+			ok: false,
+			message: 'Give the Area a name before saving.'
+		});
+		expect(validateName('', PROJECT_NAME_REQUIRED_MESSAGE)).toEqual({
+			ok: false,
+			message: 'Give the Project a name before saving.'
+		});
 	});
 });

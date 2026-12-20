@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import { getDatabase } from '#lib/server/db';
-import { createInboxTask } from '#lib/server/repositories/tasks';
+import { createTask } from '#lib/server/repositories/tasks';
 import { createTaskSchema } from '#lib/server/schemas/tasks';
 import { taskFailure, validationFields } from '#lib/server/task-api';
 import type { RequestHandler } from './$types';
@@ -55,7 +55,13 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	try {
 		const { db } = getDatabase();
-		const task = createInboxTask(db, parsed.data);
+		const task = createTask(db, {
+			title: parsed.data.title,
+			projectId: parsed.data.projectId ?? null,
+			dueDate: parsed.data.dueDate,
+			dueTime: parsed.data.dueTime,
+			priority: parsed.data.priority
+		});
 		return json({ ok: true, task }, { status: 201 });
 	} catch (error) {
 		return taskFailure(error);

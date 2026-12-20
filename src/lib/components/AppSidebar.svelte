@@ -1,27 +1,107 @@
 <script lang="ts">
+	import { tick } from 'svelte';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import {
 		CalendarDays,
 		CalendarRange,
 		CircleCheck,
 		Inbox,
+		Layers,
 		ListTodo,
 		Lock,
+		Plus,
 		Search,
 		X
 	} from '@lucide/svelte';
+	import { AREA_NAME_REQUIRED_MESSAGE, validateName } from '#lib/domain/names';
+	import type { SidebarAreaView } from '#lib/domain/view-types';
 	import CoconutMark from './CoconutMark.svelte';
 	import type { ViewId } from '#lib/domain/last-view';
 
 	let {
 		open = false,
 		onClose,
-		current = 'inbox'
+		current = 'inbox',
+		currentId,
+		areas = []
 	}: {
 		open?: boolean;
 		onClose?: () => void;
-		current?: ViewId;
+		current?: ViewId | 'area' | 'project';
+		currentId?: number;
+		areas?: SidebarAreaView[];
 	} = $props();
+
+	let areaFormOpen = $state(false);
+	let areaNameDraft = $state('');
+	let areaError = $state<string | null>(null);
+	let areaSaving = $state(false);
+	let addAreaButton: HTMLButtonElement | undefined = $state();
+	let areaInput: HTMLInputElement | undefined = $state();
+
+	interface AreaResponse {
+		area?: { id: number; name: string };
+		error?: { message?: string; fields?: Record<string, string> };
+	}
+
+	function openAreaForm() {
+		areaFormOpen = true;
+		areaError = null;
+		void tick().then(() => areaInput?.focus());
+	}
+
+	function closeAreaForm() {
+		areaFormOpen = false;
+		areaNameDraft = '';
+		areaError = null;
+		void tick().then(() => addAreaButton?.focus());
+	}
+
+	async function createArea() {
+		if (areaSaving) return;
+		const validation = validateName(areaNameDraft, AREA_NAME_REQUIRED_MESSAGE);
+		if (!validation.ok) {
+			areaError = validation.message;
+			return;
+		}
+
+		areaSaving = true;
+		areaError = null;
+		try {
+			const response = await fetch('/api/areas', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ name: validation.name })
+			});
+			let payload: AreaResponse | null = null;
+			try {
+				payload = (await response.json()) as AreaResponse;
+			} catch {
+				payload = null;
+			}
+			if (!response.ok) {
+				areaError =
+					payload?.error?.fields?.name ??
+					payload?.error?.message ??
+					'Coco could not create that Area.';
+				return;
+			}
+
+			const created = payload?.area;
+			areaNameDraft = '';
+			areaFormOpen = false;
+			await invalidateAll();
+			if (created) {
+				await goto(resolve('/areas/[id]', { id: String(created.id) }));
+			}
+			onClose?.();
+		} catch {
+			areaError = 'Coco could not reach the server. Try again.';
+		} finally {
+			areaSaving = false;
+		}
+	}
 </script>
 
 <aside id="app-sidebar" class="sidebar" class:is-open={open} aria-label="Sidebar">
@@ -113,8 +193,97 @@
 	</nav>
 
 	<section class="nav-section" aria-labelledby="areas-heading">
-		<h2 id="areas-heading" class="section-label">Areas</h2>
-		<p class="section-empty">No Areas yet</p>
+		<div class="section-header">
+			<h2 id="areas-heading" class="section-label">Areas</h2>
+			<button
+				bind:this={addAreaButton}
+				type="button"
+				class="section-add"
+				aria-label="New Area"
+				aria-expanded={areaFormOpen}
+				aria-controls="new-area-form"
+				onclick={openAreaForm}
+			>
+				<Plus size={15} aria-hidden="true" />
+			</button>
+		</div>
+
+		{#if areaFormOpen}
+			<form
+				id="new-area-form"
+				class="inline-create"
+				novalidate
+				onsubmit={(event) => {
+					event.preventDefault();
+					void createArea();
+				}}
+			>
+				<label class="sr-only" for="new-area-name">Area name</label>
+				<input
+					bind:this={areaInput}
+					id="new-area-name"
+					class="inline-input"
+					type="text"
+					placeholder="Area name"
+					autocomplete="off"
+					bind:value={areaNameDraft}
+					aria-invalid={areaError ? 'true' : undefined}
+					aria-describedby={areaError ? 'new-area-error' : undefined}
+					oninput={() => {
+						if (areaError) areaError = null;
+					}}
+				/>
+				{#if areaError}
+					<p id="new-area-error" class="inline-error" role="alert">{areaError}</p>
+				{/if}
+				<div class="inline-actions">
+					<button type="button" class="mini-button" onclick={closeAreaForm}>Cancel</button>
+					<button type="submit" class="mini-primary" disabled={areaSaving}>
+						{areaSaving ? 'Adding…' : 'Add Area'}
+					</button>
+				</div>
+			</form>
+		{/if}
+
+		{#if areas.length === 0}
+			<p class="section-empty">No Areas yet</p>
+		{:else}
+			<ul class="area-list">
+				{#each areas as area (area.id)}
+					<li>
+						<a
+							href={resolve('/areas/[id]', { id: String(area.id) })}
+							class="area-item"
+							class:is-active={current === 'area' && currentId === area.id}
+							aria-current={current === 'area' && currentId === area.id ? 'page' : undefined}
+							onclick={() => onClose?.()}
+						>
+							<Layers size={15} aria-hidden="true" />
+							<span class="item-name">{area.name}</span>
+						</a>
+						{#if area.projects.length > 0}
+							<ul class="project-list" aria-label={`${area.name} Projects`}>
+								{#each area.projects as project (project.id)}
+									<li>
+										<a
+											href={resolve('/projects/[id]', { id: String(project.id) })}
+											class="project-item"
+											class:is-active={current === 'project' && currentId === project.id}
+											aria-current={current === 'project' && currentId === project.id
+												? 'page'
+												: undefined}
+											onclick={() => onClose?.()}
+										>
+											<span class="item-name">{project.name}</span>
+										</a>
+									</li>
+								{/each}
+							</ul>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		{/if}
 	</section>
 
 	<section class="nav-section" aria-labelledby="tags-heading">
@@ -250,6 +419,17 @@
 		font-size: 0.6875rem;
 	}
 
+	.section-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 0 12px 8px;
+	}
+
+	.section-header .section-label {
+		padding: 0;
+	}
+
 	.section-label {
 		padding: 0 12px 8px;
 		color: var(--ink-muted);
@@ -257,6 +437,175 @@
 		font-weight: 600;
 		line-height: 1.3;
 		letter-spacing: 0.01em;
+	}
+
+	.section-add {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 28px;
+		height: 28px;
+		padding: 0;
+		border: 0;
+		border-radius: 8px;
+		background-color: transparent;
+		color: var(--ink-muted);
+		transition:
+			background-color var(--motion-fast) var(--ease-out),
+			color var(--motion-fast) var(--ease-out);
+	}
+
+	.section-add:hover {
+		background-color: var(--paper);
+		color: var(--ink);
+	}
+
+	.inline-create {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		margin: 2px 6px 10px;
+		padding: 8px;
+		border: 1px solid var(--rule);
+		border-radius: 8px;
+		background-color: var(--paper-raised);
+	}
+
+	.inline-input {
+		width: 100%;
+		height: 32px;
+		padding: 0 8px;
+		border: 1px solid var(--rule-strong);
+		border-radius: 8px;
+		background-color: var(--paper);
+		color: var(--ink);
+		font-size: 0.875rem;
+	}
+
+	.inline-input::placeholder {
+		color: var(--ink-muted);
+	}
+
+	.inline-input[aria-invalid='true'] {
+		border-color: var(--red);
+	}
+
+	.inline-error {
+		color: var(--red);
+		font-size: 0.75rem;
+		line-height: 1.35;
+	}
+
+	.inline-actions {
+		display: flex;
+		justify-content: flex-end;
+		gap: 6px;
+	}
+
+	.mini-button,
+	.mini-primary {
+		height: 30px;
+		padding: 0 10px;
+		border-radius: 8px;
+		font-size: 0.75rem;
+		font-weight: 600;
+		line-height: 1;
+		transition:
+			background-color var(--motion-fast) var(--ease-out),
+			border-color var(--motion-fast) var(--ease-out),
+			color var(--motion-fast) var(--ease-out);
+	}
+
+	.mini-button {
+		border: 1px solid var(--rule-strong);
+		background-color: transparent;
+		color: var(--ink-soft);
+	}
+
+	.mini-button:hover {
+		background-color: var(--paper);
+		color: var(--ink);
+	}
+
+	.mini-primary {
+		border: 1px solid var(--terracotta);
+		background-color: var(--terracotta);
+		color: var(--terracotta-ink);
+	}
+
+	.mini-primary:hover:not(:disabled) {
+		border-color: var(--terracotta-deep);
+		background-color: var(--terracotta-deep);
+	}
+
+	.mini-primary:disabled {
+		cursor: not-allowed;
+		opacity: 0.6;
+	}
+
+	.area-list {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.area-item,
+	.project-item {
+		display: flex;
+		align-items: center;
+		border-radius: 8px;
+		color: var(--ink-soft);
+		transition:
+			background-color var(--motion-fast) var(--ease-out),
+			color var(--motion-fast) var(--ease-out);
+	}
+
+	.area-item {
+		gap: 8px;
+		height: 38px;
+		padding: 0 12px;
+		font-size: 0.875rem;
+		font-weight: 500;
+		line-height: 1.2;
+	}
+
+	.area-item :global(svg) {
+		flex-shrink: 0;
+	}
+
+	.project-list {
+		display: flex;
+		flex-direction: column;
+		gap: 1px;
+		margin: 1px 0 4px;
+	}
+
+	.project-item {
+		height: 36px;
+		padding: 0 12px 0 35px;
+		font-size: 0.875rem;
+		font-weight: 400;
+		line-height: 1.2;
+	}
+
+	.area-item:hover,
+	.project-item:hover {
+		background-color: var(--paper);
+		color: var(--ink);
+	}
+
+	.area-item.is-active,
+	.project-item.is-active {
+		background-color: var(--terracotta-soft);
+		color: var(--terracotta-deep);
+		font-weight: 600;
+	}
+
+	.item-name {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	.section-empty {
@@ -306,6 +655,11 @@
 
 		.close-button {
 			display: inline-flex;
+		}
+
+		.section-add {
+			width: 36px;
+			height: 36px;
 		}
 	}
 </style>

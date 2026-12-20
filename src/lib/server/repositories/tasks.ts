@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, max } from 'drizzle-orm';
 import type { CocoDatabase } from '../db/connection';
-import { checklistItems, tasks } from '../db/schema';
+import { checklistItems, projects, tasks } from '../db/schema';
 import { validateChecklistText } from '#lib/domain/checklist';
 import {
 	isValidDueDate,
@@ -62,6 +62,21 @@ const checklistColumns = {
 	createdAt: checklistItems.createdAt
 };
 
+export interface CreateTaskInput {
+	/** The captured title. It is stored trimmed. */
+	title: string;
+	/** The destination Project, or null/omitted for the Inbox. */
+	projectId?: number | null;
+	/** The optional local due date (`YYYY-MM-DD`). */
+	dueDate?: string | null;
+	/** The optional local due time (`HH:mm`). */
+	dueTime?: string | null;
+	/** The Priority; defaults to None. */
+	priority?: Priority;
+	/** Clock injection point for deterministic tests. */
+	now?: Date;
+}
+
 export interface CreateInboxTaskInput {
 	/** The captured title. It is stored trimmed. */
 	title: string;
@@ -78,6 +93,7 @@ export interface CreateInboxTaskInput {
 export interface UpdateTaskInput {
 	title?: string;
 	notes?: string;
+	projectId?: number | null;
 	dueDate?: string | null;
 	dueTime?: string | null;
 	priority?: Priority;
@@ -249,14 +265,35 @@ function validateSchedulingFields(input: {
 	return changes;
 }
 
+export function listProjectOpenTasks(db: CocoDatabase, projectId: number): TaskRecord[] {
+	const rows = db
+		.select(taskColumns)
+		.from(tasks)
+		.where(and(eq(tasks.projectId, projectId), isNull(tasks.completedAt)))
+		.orderBy(asc(tasks.position), asc(tasks.id))
+		.all();
+	return attachChecklists(db, rows);
+}
+
+export function listProjectCompletedTasks(db: CocoDatabase, projectId: number): TaskRecord[] {
+	const rows = db
+		.select(taskColumns)
+		.from(tasks)
+		.where(and(eq(tasks.projectId, projectId), isNotNull(tasks.completedAt)))
+		.orderBy(desc(tasks.completedAt), desc(tasks.id))
+		.all();
+	return attachChecklists(db, rows);
+}
+
 /**
- * Capture a Task into the Inbox.
+ * Capture a Task into the Inbox or an open Project.
  *
- * The Task is open and has no Project. It is appended to the end of the
- * Inbox's manual order, so a capture never reorders what is already there.
+ * The Task is open and is appended to the end of its destination's manual
+ * order, so a capture never reorders what is already there.
  */
-export function createInboxTask(db: CocoDatabase, input: CreateInboxTaskInput): CapturedTask {
+export function createTask(db: CocoDatabase, input: CreateTaskInput): CapturedTask {
 	const title = normalizeTaskTitle(input.title);
+	const projectId = input.projectId ?? null;
 	const createdAt = (input.now ?? new Date()).toISOString();
 	const scheduling = validateSchedulingFields({
 		dueDate: input.dueDate ?? null,
@@ -270,16 +307,27 @@ export function createInboxTask(db: CocoDatabase, input: CreateInboxTaskInput): 
 	}
 
 	return db.transaction((tx) => {
+		if (projectId !== null) {
+			const project = tx
+				.select({ id: projects.id })
+				.from(projects)
+				.where(eq(projects.id, projectId))
+				.get();
+			if (!project) {
+				throw new TaskValidationError('That Project could not be found.', 'projectId');
+			}
+		}
+
 		const [last] = tx
 			.select({ position: max(tasks.position) })
 			.from(tasks)
-			.where(isNull(tasks.projectId))
+			.where(projectId === null ? isNull(tasks.projectId) : eq(tasks.projectId, projectId))
 			.all();
 
 		const inserted = tx
 			.insert(tasks)
 			.values({
-				projectId: null,
+				projectId,
 				title,
 				notes: '',
 				dueDate,
@@ -297,6 +345,23 @@ export function createInboxTask(db: CocoDatabase, input: CreateInboxTaskInput): 
 }
 
 /**
+ * Capture a Task into the Inbox.
+ *
+ * The Task is open and has no Project. It is appended to the end of the
+ * Inbox's manual order, so a capture never reorders what is already there.
+ */
+export function createInboxTask(db: CocoDatabase, input: CreateInboxTaskInput): CapturedTask {
+	return createTask(db, {
+		title: input.title,
+		projectId: null,
+		dueDate: input.dueDate,
+		dueTime: input.dueTime,
+		priority: input.priority,
+		now: input.now
+	});
+}
+
+/**
  * Edit an open Task's title or Markdown note. Completed Tasks stay read-only
  * until they are reopened.
  */
@@ -306,7 +371,15 @@ export function updateTask(db: CocoDatabase, id: number, input: UpdateTaskInput)
 		if (!existing) throw new TaskNotFoundError();
 		if (existing.completedAt !== null) throw new TaskReadOnlyError();
 
-		const changes: Partial<UpdateTaskInput> = {};
+		const changes: {
+			title?: string;
+			notes?: string;
+			projectId?: number | null;
+			position?: number;
+			dueDate?: string | null;
+			dueTime?: string | null;
+			priority?: Priority;
+		} = {};
 		if (input.title !== undefined) {
 			const validation = validateTaskTitle(input.title);
 			if (!validation.ok) throw new TaskValidationError(validation.message);
@@ -314,6 +387,31 @@ export function updateTask(db: CocoDatabase, id: number, input: UpdateTaskInput)
 		}
 		if (input.notes !== undefined) {
 			changes.notes = input.notes;
+		}
+		if (input.projectId !== undefined) {
+			if (input.projectId !== null) {
+				const project = tx
+					.select({ id: projects.id })
+					.from(projects)
+					.where(eq(projects.id, input.projectId))
+					.get();
+				if (!project) {
+					throw new TaskValidationError('That Project could not be found.', 'projectId');
+				}
+			}
+			if (input.projectId !== existing.projectId) {
+				const [last] = tx
+					.select({ position: max(tasks.position) })
+					.from(tasks)
+					.where(
+						input.projectId === null
+							? isNull(tasks.projectId)
+							: eq(tasks.projectId, input.projectId)
+					)
+					.all();
+				changes.projectId = input.projectId;
+				changes.position = (last?.position ?? -1) + 1;
+			}
 		}
 		if (
 			input.priority !== undefined ||

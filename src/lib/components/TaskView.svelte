@@ -2,9 +2,11 @@
 	import { tick, type Snippet } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { Plus } from '@lucide/svelte';
+	import { captureDefaults } from '#lib/domain/capture-context';
 	import type { Priority } from '#lib/domain/priority';
 	import { parseQuickAddInput } from '#lib/domain/quick-add';
 	import { validateTaskTitle } from '#lib/domain/task-title';
+	import type { SidebarAreaView } from '#lib/domain/view-types';
 	import type { ChecklistItemRecord } from '#lib/server/repositories/tasks';
 	import AppShell from './AppShell.svelte';
 	import DetailsPanel from './DetailsPanel.svelte';
@@ -45,6 +47,7 @@
 		empty?: Snippet;
 		quickAddDueDate?: string | null;
 		quickAddDefaultLabel?: string | null;
+		areas?: SidebarAreaView[];
 	}
 
 	let {
@@ -57,7 +60,8 @@
 		emptyCopy = '',
 		empty,
 		quickAddDueDate = null,
-		quickAddDefaultLabel = null
+		quickAddDefaultLabel = null,
+		areas = []
 	}: Props = $props();
 
 	let newTaskButton: HTMLButtonElement | undefined = $state();
@@ -147,8 +151,14 @@
 
 		saving = true;
 		try {
-			const body: { title: string; dueDate?: string; dueTime?: string } = {
-				title: validation.title
+			const body: {
+				title: string;
+				dueDate?: string;
+				dueTime?: string;
+				projectId?: number | null;
+			} = {
+				title: validation.title,
+				...captureDefaults({ kind: current })
 			};
 			if (useParsedDue && parsed.dueDate) {
 				body.dueDate = parsed.dueDate;
@@ -166,6 +176,7 @@
 			if (!response.ok) {
 				captureError =
 					payload?.error?.fields?.title ??
+					payload?.error?.fields?.projectId ??
 					payload?.error?.fields?.dueDate ??
 					payload?.error?.message ??
 					'Coco could not save that Task.';
@@ -208,7 +219,13 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<AppShell {current} {title} countText={`${count} open`} countAriaLabel={`${count} open Tasks`}>
+<AppShell
+	{current}
+	{areas}
+	{title}
+	countText={`${count} open`}
+	countAriaLabel={`${count} open Tasks`}
+>
 	{#snippet actions()}
 		<button
 			bind:this={newTaskButton}
@@ -227,7 +244,7 @@
 
 	{#snippet panel()}
 		{#key selectedTask?.id ?? 0}
-			<DetailsPanel task={selectedTask} onClose={(removed) => void closeDetails(removed)} />
+			<DetailsPanel task={selectedTask} {areas} onClose={(removed) => void closeDetails(removed)} />
 		{/key}
 	{/snippet}
 
