@@ -4,7 +4,7 @@ Coco is a local-first, single-user to-do app for tracking your work life on your
 
 ## What it does
 
-Coco currently runs as a local web app with a styled three-pane shell, an Inbox you can capture Tasks into, Areas and Projects, flat Tags, a Task detail panel, and Inbox, Today, Upcoming, All Tasks, Completed, Tag, Search, and Settings views.
+Coco currently runs as a local web app with a styled three-pane shell, an Inbox you can capture Tasks into, Areas and Projects, flat Tags, a Task detail panel, daily SQLite backups, and Inbox, Today, Upcoming, All Tasks, Completed, Tag, Search, and Settings views.
 
 - Captures Tasks: press `n` or use the **New Task** button, type a title, press Enter to save, and Esc to close. Quick-add stays open so you can capture several Tasks in a row. On a Project page captured Tasks are assigned to that Project; in Today they default to due today; everywhere else they land in the Inbox.
 - Parses English due dates and times typed in quick-add, such as `tomorrow`, `fri 3pm`, `in 3 days`, `dec 24`, or a bare time like `3pm` (meaning today). The parsed date appears as a removable chip before saving, the date text is left out of the Task title, and a parsed date overrides Today's default.
@@ -19,7 +19,8 @@ Coco currently runs as a local web app with a styled three-pane shell, an Inbox 
 - Searches as you type from the Search view across Task titles, Markdown notes, checklist items, Tag names, and Project and Area names. Matching is case-insensitive, SQL wildcard characters are matched literally, open Tasks are listed before Completed ones, matching Projects and Areas appear as jump results, and selecting a Task opens its detail panel. Search supports keyboard navigation with the arrow keys and Enter, plus `/` to focus the search field.
 - Opens a command palette with `Cmd/Ctrl+K` (or the topbar Jump to… button) to navigate to views, Areas, Projects, and Tags, search Tasks with the same matching as Search and open a Task's detail panel, start a new Task, or toggle the theme. The palette is keyboard-navigable with the arrow keys and Enter and closes with Esc; it has full mouse support.
 - Works keyboard-first with direct shortcuts: `n` for a new Task, `c` to complete the selected Task, `e` to edit it, `/` to search, and `g` then `i`, `t`, `u`, `a`, or `c` to jump to Inbox, Today, Upcoming, All Tasks, or Completed. Shortcuts are ignored while typing in text fields. Press `?` (or use the sidebar Keyboard shortcuts button) to open the shortcut cheatsheet and Esc to close it.
-- Opens Settings from the sidebar or command palette for Appearance, Keyboard shortcuts, and About. Appearance offers Light, Dark, and System (the default), saves the choice on this device, applies it across the app, and shares it with the command palette's Toggle theme action. Keyboard shortcuts opens the cheatsheet overlay, and About shows the app version.
+- Opens Settings from the sidebar or command palette for Appearance, Data, Keyboard shortcuts, and About. Appearance offers Light, Dark, and System (the default), saves the choice on this device, applies it across the app, and shares it with the command palette's Toggle theme action. Data shows the backup folder, the last-backup status, and a Back up now action. Keyboard shortcuts opens the cheatsheet overlay, and About shows the app version.
+- Backs up its SQLite database on startup into a `backups/` folder beside `coco.db`, once per day and before migrations run, keeping the last 7 copies and pruning older ones. A backup failure is logged and shown in Settings' last-backup status without stopping Coco; **Back up now** creates a fresh backup and updates that status.
 - Task rows show due dates with locale-friendly labels (Today, Tomorrow, or the weekday inside the coming week) and mark Overdue Tasks at the end of their due day or after their due time.
 - Works from Today (open Tasks due today or Overdue), Upcoming (future-dated open Tasks grouped by day), and All Tasks (every open Task). Today and Upcoming sort by due date then Priority.
 - Completes Tasks, which moves them out of the Inbox or Project into Completed, newest completion first. Completed Tasks are read-only until reopened, and reopening appends them to the end of the Inbox or their Project.
@@ -47,11 +48,11 @@ pnpm start
 
 ## Configuration
 
-| Variable        | Default                                                                                              | Effect                                                                       |
-| --------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `COCO_DATA_DIR` | Linux: `~/.local/share/coco`; macOS: `~/Library/Application Support/Coco`; Windows: `%APPDATA%\Coco` | Directory that holds `coco.db`; created on startup when missing.             |
-| `PORT`          | `3000`                                                                                               | Port to serve on `127.0.0.1`. Invalid or busy ports exit with a clear error. |
-| `COCO_NO_OPEN`  | unset                                                                                                | Set to `1` to skip opening the browser on startup.                           |
+| Variable        | Default                                                                                              | Effect                                                                                     |
+| --------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `COCO_DATA_DIR` | Linux: `~/.local/share/coco`; macOS: `~/Library/Application Support/Coco`; Windows: `%APPDATA%\Coco` | Directory that holds `coco.db` and its `backups/` folder; created on startup when missing. |
+| `PORT`          | `3000`                                                                                               | Port to serve on `127.0.0.1`. Invalid or busy ports exit with a clear error.               |
+| `COCO_NO_OPEN`  | unset                                                                                                | Set to `1` to skip opening the browser on startup.                                         |
 
 ## Development
 

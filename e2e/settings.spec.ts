@@ -24,7 +24,7 @@ function themeRadio(page: Page, name: 'Light' | 'Dark' | 'System') {
 	return page.getByRole('radio', { name, exact: true });
 }
 
-test('Settings is reachable from the app shell and contains exactly Appearance, Keyboard shortcuts, and About', async ({
+test('Settings is reachable from the app shell and contains Appearance, Data, Keyboard shortcuts, and About', async ({
 	page
 }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
@@ -41,10 +41,12 @@ test('Settings is reachable from the app shell and contains exactly Appearance, 
 
 	await expect(page.locator('#main-content h2')).toHaveText([
 		'Appearance',
+		'Data',
 		'Keyboard shortcuts',
 		'About'
 	]);
 	await expect(page.getByRole('region', { name: 'Appearance' })).toBeVisible();
+	await expect(page.getByRole('region', { name: 'Data' })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'Keyboard shortcuts' })).toBeVisible();
 	const about = page.getByRole('region', { name: 'About' });
 	await expect(about).toBeVisible();
@@ -185,6 +187,10 @@ test('Settings is keyboard and screen-reader accessible, meets the quality bar, 
 			'.theme-option.is-selected .theme-option-description',
 			'.shortcuts-button',
 			'.shortcuts-button .keycap',
+			'.data-label',
+			'.data-path',
+			'.data-status',
+			'.backup-button',
 			'.about-version',
 			'.about-copy',
 			'.settings-link.is-active'
@@ -259,6 +265,10 @@ test('Settings is keyboard and screen-reader accessible, meets the quality bar, 
 			'.theme-option.is-selected .theme-option-label',
 			'.theme-option.is-selected .theme-option-description',
 			'.shortcuts-button',
+			'.data-label',
+			'.data-path',
+			'.data-status',
+			'.backup-button',
 			'.about-version',
 			'.about-copy'
 		],
@@ -306,6 +316,23 @@ test('Settings is keyboard and screen-reader accessible, meets the quality bar, 
 	const openShortcuts = page.getByRole('button', { name: 'Open keyboard shortcuts' });
 	const openBox = await openShortcuts.boundingBox();
 	expect(openBox?.height ?? 0).toBeGreaterThanOrEqual(36);
+	const dataRegion = page.getByRole('region', { name: 'Data' });
+	await expect(dataRegion).toContainText('Backup folder');
+	await expect(dataRegion).toContainText('Last backup');
+	const dataBoxes = await dataRegion.locator('.data-row, .backup-button').evaluateAll((elements) =>
+		elements.map((element) => {
+			const box = element.getBoundingClientRect();
+			return { left: box.left, right: box.right, height: box.height };
+		})
+	);
+	expect(dataBoxes.length).toBeGreaterThanOrEqual(3);
+	for (const box of dataBoxes) {
+		expect(box.left).toBeGreaterThanOrEqual(0);
+		expect(box.right).toBeLessThanOrEqual(360);
+	}
+	const backUpNow = page.getByRole('button', { name: 'Back up now' });
+	const backUpBox = await backUpNow.boundingBox();
+	expect(backUpBox?.height ?? 0).toBeGreaterThanOrEqual(36);
 	await expect(page.getByRole('region', { name: 'About' })).toContainText(appVersion);
 	await noOverflow();
 

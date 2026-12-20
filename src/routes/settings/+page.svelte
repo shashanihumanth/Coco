@@ -1,7 +1,9 @@
 <script lang="ts">
-	import { Keyboard, Monitor, Moon, Sun } from '@lucide/svelte';
+	import { DatabaseBackup, Keyboard, Monitor, Moon, Sun } from '@lucide/svelte';
 	import AppShell from '#lib/components/AppShell.svelte';
+	import { formatCompletedAt } from '#lib/domain/format-date';
 	import type { ThemePreference } from '#lib/domain/theme';
+	import type { BackupStatus } from '#lib/server/backups';
 	import { requestShortcutOverlay } from '#lib/shortcuts-runtime';
 	import { getThemePreference, setThemePreference } from '#lib/theme-state.svelte';
 	import type { PageData } from './$types';
@@ -25,6 +27,55 @@
 	];
 
 	const themePreference = $derived(getThemePreference());
+
+	interface BackupResponse {
+		ok?: boolean;
+		error?: { message?: string };
+		status?: BackupStatus;
+	}
+
+	let backupStatusOverride = $state<BackupStatus | null>(null);
+	const backupStatus = $derived(backupStatusOverride ?? data.backupStatus);
+	let backingUp = $state(false);
+	let backupActionError = $state<string | null>(null);
+
+	const backupStatusText = $derived.by(() => {
+		if (backupStatus.status === 'failure') {
+			return backupStatus.error
+				? `Last backup failed: ${backupStatus.error}`
+				: 'Last backup failed.';
+		}
+		if (backupStatus.status === 'never') return 'No backup has been made yet.';
+		const when = formatCompletedAt(backupStatus.lastBackupAt);
+		return when ? `Last backup: ${when}` : 'Last backup: completed.';
+	});
+
+	async function backUpNow() {
+		if (backingUp) return;
+		backingUp = true;
+		backupActionError = null;
+		try {
+			const response = await fetch('/api/backups', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: '{}'
+			});
+			let payload: BackupResponse | null = null;
+			try {
+				payload = (await response.json()) as BackupResponse;
+			} catch {
+				payload = null;
+			}
+			if (payload?.status) backupStatusOverride = payload.status;
+			if (!response.ok) {
+				backupActionError = payload?.error?.message ?? 'Coco could not create a backup. Try again.';
+			}
+		} catch {
+			backupActionError = 'Coco could not reach the server. Try again.';
+		} finally {
+			backingUp = false;
+		}
+	}
 </script>
 
 <AppShell
@@ -75,6 +126,43 @@
 						</label>
 					{/each}
 				</fieldset>
+			</section>
+
+			<section class="settings-section" aria-labelledby="data-heading">
+				<h2 id="data-heading" class="settings-heading">Data</h2>
+				<p class="settings-copy">
+					Coco saves a daily backup of your database on startup and keeps the last 7 copies.
+				</p>
+				<dl class="data-details">
+					<div class="data-row">
+						<dt class="data-label">Backup folder</dt>
+						<dd class="data-value data-path">{backupStatus.folder}</dd>
+					</div>
+					<div class="data-row">
+						<dt class="data-label">Last backup</dt>
+						<dd
+							id="backup-status"
+							class="data-value data-status"
+							class:is-error={backupStatus.status === 'failure'}
+							role="status"
+							aria-live="polite"
+						>
+							{backupStatusText}
+						</dd>
+					</div>
+				</dl>
+				<button
+					type="button"
+					class="backup-button"
+					disabled={backingUp}
+					onclick={() => void backUpNow()}
+				>
+					<DatabaseBackup size={18} aria-hidden="true" />
+					<span>{backingUp ? 'Backing up…' : 'Back up now'}</span>
+				</button>
+				{#if backupActionError && backupStatus.status !== 'failure'}
+					<p class="data-error" role="alert">{backupActionError}</p>
+				{/if}
 			</section>
 
 			<section class="settings-section" aria-labelledby="shortcuts-heading">
@@ -318,6 +406,74 @@
 		height: 22px;
 	}
 
+	.data-details {
+		display: grid;
+		gap: 10px;
+		margin: 4px 0 0;
+	}
+
+	.data-row {
+		display: grid;
+		grid-template-columns: 112px minmax(0, 1fr);
+		gap: 12px;
+		align-items: baseline;
+	}
+
+	.data-label {
+		color: var(--ink-muted);
+		font-size: 0.75rem;
+		font-weight: 600;
+		line-height: 1.4;
+		letter-spacing: 0.01em;
+	}
+
+	.data-value {
+		margin: 0;
+		color: var(--ink);
+		font-size: 0.875rem;
+		line-height: 1.5;
+		overflow-wrap: anywhere;
+	}
+
+	.data-value.is-error {
+		color: var(--red);
+	}
+
+	.backup-button {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		align-self: flex-start;
+		min-height: 40px;
+		padding: 0 12px;
+		border: 1px solid var(--terracotta);
+		border-radius: var(--radius-sm);
+		background-color: var(--terracotta);
+		color: var(--terracotta-ink);
+		font-size: 0.875rem;
+		font-weight: 600;
+		line-height: 1.35;
+		transition:
+			background-color var(--motion-fast) var(--ease-out),
+			border-color var(--motion-fast) var(--ease-out);
+	}
+
+	.backup-button:hover:not(:disabled) {
+		background-color: var(--terracotta-deep);
+		border-color: var(--terracotta-deep);
+	}
+
+	.backup-button:disabled {
+		cursor: default;
+		opacity: 0.8;
+	}
+
+	.data-error {
+		color: var(--red);
+		font-size: 0.8125rem;
+		line-height: 1.45;
+	}
+
 	.about-version-row {
 		display: flex;
 		flex-wrap: wrap;
@@ -356,6 +512,11 @@
 	@media (max-width: 480px) {
 		.settings-section {
 			padding: 20px 16px;
+		}
+
+		.data-row {
+			grid-template-columns: 1fr;
+			gap: 2px;
 		}
 	}
 </style>

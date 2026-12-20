@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { databasePath } from './data-dir';
+import { runDailyBackup, type BackupLogger } from './backups';
 import { applyMigrations, openCocoDatabase, type OpenCocoDatabase } from './db/connection';
 
 export const LOOPBACK_HOST = '127.0.0.1';
@@ -31,14 +32,19 @@ export function resolvePort(env: Record<string, string | undefined> = process.en
 export interface PrepareDatabaseOptions {
 	dataDir: string;
 	migrationsFolder: string;
+	now?: Date;
+	logger?: BackupLogger;
 }
 
 export function prepareDatabase({
 	dataDir,
-	migrationsFolder
+	migrationsFolder,
+	now,
+	logger
 }: PrepareDatabaseOptions): OpenCocoDatabase {
 	try {
 		fs.mkdirSync(dataDir, { recursive: true });
+		runDailyBackup({ dataDir, now, logger });
 		const handle = openCocoDatabase(databasePath(dataDir));
 		try {
 			applyMigrations(handle.client, migrationsFolder);
