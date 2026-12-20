@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+	CHECKLIST_ORDER_MESSAGE,
 	moveChecklistItem,
 	normalizeChecklistText,
+	validateChecklistOrder,
 	validateChecklistText
 } from '#lib/domain/checklist';
 
@@ -39,5 +41,26 @@ describe('Checklist rules', () => {
 		expect(moveChecklistItem(items, 2, 'down').map((item) => item.id)).toEqual([1, 3, 2]);
 		expect(moveChecklistItem(items, 1, 'up').map((item) => item.id)).toEqual([1, 2, 3]);
 		expect(moveChecklistItem(items, 3, 'down').map((item) => item.id)).toEqual([1, 2, 3]);
+	});
+
+	it('accepts only permutations that include every existing item exactly once', () => {
+		expect(validateChecklistOrder([3, 1, 2], [1, 2, 3])).toEqual({ ok: true });
+		expect(validateChecklistOrder([], [])).toEqual({ ok: true });
+		expect(validateChecklistOrder([1, 1, 2], [1, 2, 3])).toEqual({
+			ok: false,
+			message: CHECKLIST_ORDER_MESSAGE
+		});
+		expect(validateChecklistOrder([1, 2], [1, 2, 3])).toEqual({
+			ok: false,
+			message: CHECKLIST_ORDER_MESSAGE
+		});
+		expect(validateChecklistOrder([1, 2, 3], [1, 2])).toEqual({
+			ok: false,
+			message: CHECKLIST_ORDER_MESSAGE
+		});
+		expect(validateChecklistOrder([1, 2, 999], [1, 2, 3])).toEqual({
+			ok: false,
+			message: CHECKLIST_ORDER_MESSAGE
+		});
 	});
 });

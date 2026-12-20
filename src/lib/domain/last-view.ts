@@ -2,8 +2,9 @@
  * Last-viewed view rules.
  *
  * The remembered view is client-local, never stored in SQLite. Coco opens to
- * the Inbox on first launch or when the stored location is unknown or unsafe,
- * and otherwise reopens the last view or page the owner had open.
+ * the Inbox on first launch or when the stored location is unknown, unsafe,
+ * or points at an Area, Project, or Tag that no longer exists, and otherwise
+ * reopens the last view or page the owner had open.
  */
 
 export const LAST_VIEW_STORAGE_KEY = 'coco.lastView';
@@ -13,6 +14,11 @@ export const VIEW_IDS = ['inbox', 'today', 'upcoming', 'all-tasks', 'completed']
 export type ViewId = (typeof VIEW_IDS)[number];
 
 export type ViewPath = '/' | '/today' | '/upcoming' | '/all-tasks' | '/completed';
+
+export type DynamicRouteKind = 'areas' | 'projects' | 'tags';
+
+/** Server-provided ids for every stored Area, Project, and Tag. */
+export type KnownRouteIds = Record<DynamicRouteKind, readonly number[]>;
 
 const VIEW_PATHS: Record<ViewId, ViewPath> = {
 	inbox: '/',
@@ -80,17 +86,28 @@ export function viewIdForPath(pathname: string): ViewId | null {
 	return null;
 }
 
+function dynamicRouteTarget(path: string): { kind: DynamicRouteKind; id: number } | null {
+	const match = DYNAMIC_PATH.exec(path);
+	if (!match) return null;
+	return { kind: match[1] as DynamicRouteKind, id: Number(match[2]) };
+}
+
 /**
  * The path to open when Coco launches at `/`. Returns null when the owner
- * should stay on the Inbox (first launch, Inbox last, or an unknown/unsafe
- * stored value). Legacy stored view ids remain supported.
+ * should stay on the Inbox (first launch, Inbox last, an unknown/unsafe stored
+ * value, or a stored Area/Project/Tag path whose entity no longer exists).
+ * Legacy stored view ids remain supported.
  */
-export function lastViewLaunchPath(stored: unknown): string | null {
+export function lastViewLaunchPath(stored: unknown, known?: KnownRouteIds): string | null {
 	if (isViewId(stored)) {
 		return stored === 'inbox' ? null : VIEW_PATHS[stored];
 	}
 	if (typeof stored !== 'string') return null;
 	const path = rememberablePath(stored);
 	if (path === null || path === '/') return null;
+	if (known) {
+		const target = dynamicRouteTarget(path);
+		if (target && !known[target.kind].includes(target.id)) return null;
+	}
 	return path;
 }

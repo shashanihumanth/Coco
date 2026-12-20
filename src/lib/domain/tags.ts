@@ -99,7 +99,10 @@ export function normalizeTagNames(rawNames: readonly string[]): TagNamesValidati
 	return { ok: true, names };
 }
 
-/** Merge inline and explicit Tag names, deduplicated case-insensitively. */
+/**
+ * Merge explicit context Tag names with inline quick-add Tag names, keeping
+ * the explicit names first and winning their casing when duplicates collide.
+ */
 export function mergeTagNames(
 	explicitNames: readonly string[],
 	inlineNames: readonly string[]
@@ -162,4 +165,15 @@ export function compareTagCompletedTasks(a: TagCompletedSortTask, b: TagComplete
 
 export function sortTagCompletedTasks<T extends TagCompletedSortTask>(tasks: readonly T[]): T[] {
 	return [...tasks].sort(compareTagCompletedTasks);
+}
+
+/** Decide whether a Tag can be deleted after detaching it from a Task. */
+export function shouldDeleteUnusedTag(remainingUsageCount: number): boolean {
+	return remainingUsageCount === 0;
+}
+
+/** Tag ids that no Task references, given every Tag id and the used Tag ids. */
+export function unusedTagIds(tagIds: readonly number[], usedTagIds: Iterable<number>): number[] {
+	const used = new Set(usedTagIds);
+	return tagIds.filter((id) => !used.has(id));
 }

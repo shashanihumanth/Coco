@@ -45,6 +45,15 @@ export function listAreas(db: CocoDatabase): AreaRecord[] {
 	return db.select(areaColumns).from(areas).orderBy(asc(areas.nameKey), asc(areas.id)).all();
 }
 
+/** Every Area id, used to validate a remembered Area route on launch. */
+export function listAreaIds(db: CocoDatabase): number[] {
+	return db
+		.select({ id: areas.id })
+		.from(areas)
+		.all()
+		.map((area) => area.id);
+}
+
 function assertNameFree(db: CocoDatabase, name: string, key: string, exceptId?: number): void {
 	const rows = db.select({ id: areas.id }).from(areas).where(eq(areas.nameKey, key)).all();
 	if (rows.some((row) => row.id !== exceptId)) {

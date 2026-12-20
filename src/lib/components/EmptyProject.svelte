@@ -1,5 +1,7 @@
 <script lang="ts">
+	import type { ShortcutEntry } from '#lib/domain/shortcuts';
 	import CoconutMark from './CoconutMark.svelte';
+	import ShortcutHints from './ShortcutHints.svelte';
 
 	interface Props {
 		projectName: string;
@@ -7,6 +9,11 @@
 	}
 
 	let { projectName, hasCompleted = false }: Props = $props();
+
+	const hints: ShortcutEntry[] = [
+		{ keys: ['n'], label: 'New Task' },
+		{ keys: ['Esc'], label: 'Close quick-add' }
+	];
 </script>
 
 <section class="empty-card" aria-labelledby="empty-project-title">
@@ -23,103 +30,5 @@
 			this Project's list.
 		{/if}
 	</p>
-	<ul class="hints" aria-label="Shortcut hints">
-		<li>
-			<kbd class="keycap">n</kbd>
-			<span>New Task</span>
-		</li>
-		<li>
-			<kbd class="keycap">Esc</kbd>
-			<span>Close quick-add</span>
-		</li>
-	</ul>
+	<ShortcutHints {hints} />
 </section>
-
-<style>
-	.empty-card {
-		width: 100%;
-		max-width: 520px;
-		margin: 8px auto 0;
-		padding: 32px 32px 28px;
-		background-color: var(--paper-raised);
-		border: 1px solid var(--rule);
-		border-radius: 12px;
-		box-shadow: var(--shadow-paper);
-		text-align: center;
-		animation: settle var(--motion-slow) var(--ease-out) both;
-	}
-
-	.empty-mark {
-		display: flex;
-		justify-content: center;
-		margin-bottom: 14px;
-		transform: rotate(-3deg);
-	}
-
-	.empty-title {
-		font-family: 'Instrument Serif', Georgia, serif;
-		font-size: 2rem;
-		font-weight: 400;
-		line-height: 1.1;
-		letter-spacing: -0.015em;
-		color: var(--ink);
-	}
-
-	.empty-copy {
-		max-width: 42ch;
-		margin: 12px auto 0;
-		color: var(--ink-soft);
-		font-size: 0.9375rem;
-		line-height: 1.55;
-	}
-
-	.empty-copy :global(.keycap) {
-		vertical-align: 1px;
-		margin: 0 2px;
-	}
-
-	.hints {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: center;
-		gap: 10px 20px;
-		margin-top: 24px;
-		padding-top: 20px;
-		border-top: 1px solid var(--rule);
-	}
-
-	.hints li {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-		color: var(--ink-muted);
-		font-size: 0.8125rem;
-		line-height: 1.3;
-	}
-
-	@keyframes settle {
-		from {
-			opacity: 0;
-			transform: translateY(6px);
-		}
-		to {
-			opacity: 1;
-			transform: translateY(0);
-		}
-	}
-
-	@media (max-width: 480px) {
-		.empty-card {
-			padding: 24px 20px;
-		}
-
-		.empty-title {
-			font-size: 1.75rem;
-		}
-
-		.hints {
-			gap: 10px 14px;
-		}
-	}
-</style>

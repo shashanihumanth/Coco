@@ -470,6 +470,11 @@ test('Area and Project pages meet the empty-state, focus, AA contrast, and 360px
 	await createArea(page, 'Client A');
 	await expect(page.getByRole('heading', { level: 2, name: 'No Projects yet.' })).toBeVisible();
 	await expect(page.getByText(/Projects hold the Tasks for Client A/)).toBeVisible();
+	await expect(page.getByRole('list', { name: 'Shortcut hints' }).locator('kbd')).toHaveText([
+		'n',
+		'/',
+		'?'
+	]);
 
 	const createButton = page.getByRole('button', { name: 'Create a Project' });
 	await tabTo(page, createButton);
@@ -509,6 +514,11 @@ test('Area and Project pages meet the empty-state, focus, AA contrast, and 360px
 		)
 		.toBe(true);
 	await expect(page.getByRole('heading', { level: 2, name: 'No Projects yet.' })).toBeVisible();
+	const emptyCardPadding = await page.locator('.empty-card').evaluate((element) => {
+		const style = getComputedStyle(element);
+		return [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft];
+	});
+	expect(emptyCardPadding).toEqual(['24px', '24px', '24px', '24px']);
 	await page.setViewportSize({ width: 1440, height: 900 });
 
 	// Empty Project state and its controls.

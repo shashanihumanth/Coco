@@ -70,6 +70,19 @@ describe('last-viewed view rules', () => {
 		expect(lastViewLaunchPath('/\\evil.example')).toBeNull();
 	});
 
+	it('falls back to the Inbox when a stored Area, Project, or Tag id no longer exists', () => {
+		const known = { areas: [4], projects: [12], tags: [7] };
+		expect(lastViewLaunchPath('/areas/4', known)).toBe('/areas/4');
+		expect(lastViewLaunchPath('/projects/12', known)).toBe('/projects/12');
+		expect(lastViewLaunchPath('/tags/7', known)).toBe('/tags/7');
+		expect(lastViewLaunchPath('/search', known)).toBe('/search');
+		expect(lastViewLaunchPath('today', known)).toBe('/today');
+		expect(lastViewLaunchPath('/areas/999', known)).toBeNull();
+		expect(lastViewLaunchPath('/projects/999', known)).toBeNull();
+		expect(lastViewLaunchPath('/tags/999', known)).toBeNull();
+		expect(lastViewLaunchPath('//evil.example', known)).toBeNull();
+	});
+
 	it('validates stored locations as safe same-site paths', () => {
 		expect(isSafeInternalPath('/today')).toBe(true);
 		expect(isSafeInternalPath('/tags/7')).toBe(true);

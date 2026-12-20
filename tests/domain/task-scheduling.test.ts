@@ -51,20 +51,20 @@ describe('Task scheduling rules', () => {
 	});
 
 	it('clears the due time when the due date is cleared and preserves it otherwise', () => {
+		expect(resolveScheduleUpdate({ dueDate: null }, { dueDate: '2026-03-10' })).toEqual({
+			ok: true,
+			changes: { dueDate: null, dueTime: null }
+		});
+		expect(resolveScheduleUpdate({ dueDate: '2026-03-12' }, { dueDate: '2026-03-10' })).toEqual({
+			ok: true,
+			changes: { dueDate: '2026-03-12' }
+		});
+		expect(resolveScheduleUpdate({ dueTime: '15:00' }, { dueDate: '2026-03-10' })).toEqual({
+			ok: true,
+			changes: { dueTime: '15:00' }
+		});
 		expect(
-			resolveScheduleUpdate({ dueDate: null }, { dueDate: '2026-03-10', dueTime: '09:00' })
-		).toEqual({ ok: true, changes: { dueDate: null, dueTime: null } });
-		expect(
-			resolveScheduleUpdate({ dueDate: '2026-03-12' }, { dueDate: '2026-03-10', dueTime: '09:00' })
-		).toEqual({ ok: true, changes: { dueDate: '2026-03-12' } });
-		expect(
-			resolveScheduleUpdate({ dueTime: '15:00' }, { dueDate: '2026-03-10', dueTime: '09:00' })
-		).toEqual({ ok: true, changes: { dueTime: '15:00' } });
-		expect(
-			resolveScheduleUpdate(
-				{ dueDate: null, dueTime: '15:00' },
-				{ dueDate: '2026-03-10', dueTime: '09:00' }
-			)
+			resolveScheduleUpdate({ dueDate: null, dueTime: '15:00' }, { dueDate: '2026-03-10' })
 		).toEqual({
 			ok: false,
 			field: 'dueTime',

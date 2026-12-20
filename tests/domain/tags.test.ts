@@ -4,9 +4,11 @@ import {
 	normalizeTagNames,
 	extractInlineTags,
 	resolveTaskTagNames,
+	shouldDeleteUnusedTag,
 	sortTagCompletedTasks,
 	sortTagOpenTasks,
 	tagNameKey,
+	unusedTagIds,
 	validateTagName
 } from '#lib/domain/tags';
 
@@ -77,6 +79,21 @@ describe('Tag name normalization', () => {
 			ok: true,
 			names: ['Client', 'Urgent']
 		});
+	});
+});
+
+describe('Tag cleanup rules', () => {
+	it('decides a Tag can be deleted only when no Task still uses it', () => {
+		expect(shouldDeleteUnusedTag(0)).toBe(true);
+		expect(shouldDeleteUnusedTag(1)).toBe(false);
+		expect(shouldDeleteUnusedTag(3)).toBe(false);
+	});
+
+	it('lists orphaned Tag ids not referenced by any Task', () => {
+		expect(unusedTagIds([1, 2, 3, 4], [2, 4])).toEqual([1, 3]);
+		expect(unusedTagIds([1, 2], [])).toEqual([1, 2]);
+		expect(unusedTagIds([1, 2], [1, 2, 3])).toEqual([]);
+		expect(unusedTagIds([], [1])).toEqual([]);
 	});
 });
 

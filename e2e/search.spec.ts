@@ -264,6 +264,12 @@ test('Search treats wildcards literally, has purposeful empty and no-results sta
 	await gotoSearch(page);
 	await expect(searchbox(page)).toBeFocused();
 	await expect(page.getByRole('heading', { level: 2, name: 'Find anything.' })).toBeVisible();
+	await expect(page.getByRole('list', { name: 'Search tips' }).locator('kbd')).toHaveText([
+		'/',
+		'↑',
+		'↓',
+		'Enter'
+	]);
 
 	await searchbox(page).fill('%');
 	await expect(row(page, 'Battery 100% charged')).toBeVisible();
@@ -284,6 +290,10 @@ test('Search treats wildcards literally, has purposeful empty and no-results sta
 		page.getByRole('heading', { level: 2, name: 'No matches for “zzzzzz”.' })
 	).toBeVisible();
 	await expect(page.getByText('Try a shorter word or check the spelling.')).toBeVisible();
+	await expect(page.getByRole('list', { name: 'Shortcut hints' }).locator('kbd')).toHaveText([
+		'/',
+		'Esc'
+	]);
 	await page.getByRole('button', { name: 'Clear search' }).last().click();
 	await expect(searchbox(page)).toHaveValue('');
 	await expect(searchbox(page)).toBeFocused();

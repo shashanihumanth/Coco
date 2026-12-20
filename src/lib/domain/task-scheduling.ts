@@ -90,7 +90,6 @@ export function resolveCreateSchedule(input: ScheduleInput): CreateScheduleResul
 
 export interface ExistingSchedule {
 	dueDate: string | null;
-	dueTime: string | null;
 }
 
 /**

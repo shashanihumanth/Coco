@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { CocoDatabase } from '../db/connection';
 import { tags, taskTags, tasks } from '../db/schema';
-import { tagNameKey, validateTagName } from '#lib/domain/tags';
+import { shouldDeleteUnusedTag, tagNameKey, unusedTagIds, validateTagName } from '#lib/domain/tags';
 import {
 	TagNotFoundError,
 	TagValidationError,
@@ -28,6 +28,15 @@ type Mutable = Pick<CocoDatabase, 'select' | 'insert' | 'delete' | 'transaction'
 
 export function getTagById(db: Readable, id: number): TagRecord | null {
 	return db.select(tagColumns).from(tags).where(eq(tags.id, id)).get() ?? null;
+}
+
+/** Every Tag id, used to validate a remembered Tag route on launch. */
+export function listAllTagIds(db: Readable): number[] {
+	return db
+		.select({ id: tags.id })
+		.from(tags)
+		.all()
+		.map((tag) => tag.id);
 }
 
 /** Tags currently used by at least one Task (open or Completed), alphabetical. */
@@ -135,8 +144,8 @@ export function removeTagFromTask(db: Mutable, taskId: number, tagId: number): v
 			.from(taskTags)
 			.where(eq(taskTags.tagId, tagId))
 			.limit(1)
-			.get();
-		if (!remaining) {
+			.all();
+		if (shouldDeleteUnusedTag(remaining.length)) {
 			tx.delete(tags).where(eq(tags.id, tagId)).run();
 		}
 	});
@@ -144,19 +153,17 @@ export function removeTagFromTask(db: Mutable, taskId: number, tagId: number): v
 
 /** Delete every Tag that no Task uses any more. */
 export function cleanupUnusedTags(tx: Mutable): void {
-	const used = new Set(
-		tx
-			.select({ tagId: taskTags.tagId })
-			.from(taskTags)
-			.all()
-			.map((row) => row.tagId)
-	);
-	const orphanIds = tx
+	const usedTagIds = tx
+		.select({ tagId: taskTags.tagId })
+		.from(taskTags)
+		.all()
+		.map((row) => row.tagId);
+	const tagIds = tx
 		.select({ id: tags.id })
 		.from(tags)
 		.all()
-		.filter((tag) => !used.has(tag.id))
 		.map((tag) => tag.id);
+	const orphanIds = unusedTagIds(tagIds, usedTagIds);
 	if (orphanIds.length > 0) {
 		tx.delete(tags).where(inArray(tags.id, orphanIds)).run();
 	}

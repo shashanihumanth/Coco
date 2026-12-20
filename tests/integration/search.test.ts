@@ -119,6 +119,35 @@ describe('Search repository', () => {
 		expect(searchCoco(db, 'éclair').tasks.map((task) => task.title)).toEqual(['Order supplies']);
 	});
 
+	it('folds multi-character Unicode cases like ß/SS and Greek final sigma across fields', () => {
+		const { db } = freshDatabase();
+		const area = createArea(db, { name: 'Straße Studio' });
+		const project = createProject(db, { areaId: area.id, name: 'GROSSE Straße Plan' });
+
+		createInboxTask(db, { title: 'Straße permit' });
+		createInboxTask(db, { title: 'STRASSE planning' });
+		createInboxTask(db, { title: 'ΟΔΟΣ report' });
+		createInboxTask(db, { title: 'ΣΑΣ notes' });
+		createTask(db, { title: 'Project Task', projectId: project.id });
+
+		expect(searchCoco(db, 'STRASSE').tasks.map((task) => task.title)).toEqual([
+			'Straße permit',
+			'STRASSE planning'
+		]);
+		expect(searchCoco(db, 'straße').tasks.map((task) => task.title)).toEqual([
+			'Straße permit',
+			'STRASSE planning'
+		]);
+		expect(searchCoco(db, 'strasse').projects.map((entry) => entry.name)).toEqual([
+			'GROSSE Straße Plan'
+		]);
+		expect(searchCoco(db, 'STRASSE').areas.map((entry) => entry.name)).toEqual(['Straße Studio']);
+
+		expect(searchCoco(db, 'οδος').tasks.map((task) => task.title)).toEqual(['ΟΔΟΣ report']);
+		expect(searchCoco(db, 'ΟΔΟΣ').tasks.map((task) => task.title)).toEqual(['ΟΔΟΣ report']);
+		expect(searchCoco(db, 'σας').tasks.map((task) => task.title)).toEqual(['ΣΑΣ notes']);
+	});
+
 	it('lists open Tasks before Completed Tasks and orders Projects and Areas alphabetically', () => {
 		const { db } = freshDatabase();
 		const area = createArea(db, { name: 'Area Zeta' });

@@ -9,7 +9,7 @@
 		rememberablePath
 	} from '#lib/domain/last-view';
 
-	let { children } = $props();
+	let { children, data } = $props();
 	let ready = $state(false);
 
 	onMount(() => {
@@ -20,7 +20,7 @@
 			stored = null;
 		}
 
-		const launchPath = lastViewLaunchPath(stored);
+		const launchPath = lastViewLaunchPath(stored, data.routeIds);
 		if (page.url.pathname === '/' && launchPath) {
 			// launchPath is validated as a safe same-site app path by the domain rule.
 			// eslint-disable-next-line svelte/no-navigation-without-resolve

@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import type { CocoDatabase } from '../db/connection';
 import { areas, projects, tasks } from '../db/schema';
 import { PROJECT_NAME_REQUIRED_MESSAGE, nameKey, validateName } from '#lib/domain/names';
+import { decideProjectCompletion, decideProjectReopen } from '#lib/domain/projects';
 import type { PaletteProjectView } from '#lib/domain/view-types';
 import { cleanupUnusedTags } from './tags';
 
@@ -205,18 +206,23 @@ export function completeProject(
 	return db.transaction((tx) => {
 		const existing = tx.select(projectColumns).from(projects).where(eq(projects.id, id)).get();
 		if (!existing) throw new ProjectNotFoundError();
-		if (existing.completedAt !== null) {
-			throw new ProjectStateError('This Project is already completed.');
-		}
+		const taskRows = tx
+			.select({ id: tasks.id, completedAt: tasks.completedAt })
+			.from(tasks)
+			.where(eq(tasks.projectId, id))
+			.all();
+		const decision = decideProjectCompletion(existing, taskRows, input.now ?? new Date());
+		if (!decision.ok) throw new ProjectStateError(decision.message);
 
-		const completedAt = (input.now ?? new Date()).toISOString();
-		tx.update(tasks)
-			.set({ completedAt })
-			.where(and(eq(tasks.projectId, id), isNull(tasks.completedAt)))
-			.run();
+		if (decision.openTaskIds.length > 0) {
+			tx.update(tasks)
+				.set({ completedAt: decision.completedAt })
+				.where(inArray(tasks.id, decision.openTaskIds))
+				.run();
+		}
 		const updated = tx
 			.update(projects)
-			.set({ completedAt })
+			.set({ completedAt: decision.completedAt })
 			.where(eq(projects.id, id))
 			.returning(projectColumns)
 			.get();
@@ -232,12 +238,11 @@ export function reopenProject(db: CocoDatabase, id: number): ProjectRecord {
 	return db.transaction((tx) => {
 		const existing = tx.select(projectColumns).from(projects).where(eq(projects.id, id)).get();
 		if (!existing) throw new ProjectNotFoundError();
-		if (existing.completedAt === null) {
-			throw new ProjectStateError('This Project is already open.');
-		}
+		const decision = decideProjectReopen(existing);
+		if (!decision.ok) throw new ProjectStateError(decision.message);
 		const updated = tx
 			.update(projects)
-			.set({ completedAt: null })
+			.set({ completedAt: decision.completedAt })
 			.where(eq(projects.id, id))
 			.returning(projectColumns)
 			.get();
@@ -308,14 +313,21 @@ export function listPaletteProjects(db: CocoDatabase): PaletteProjectView[] {
 		.select({
 			id: projects.id,
 			name: projects.name,
-			areaId: projects.areaId,
-			areaName: areas.name,
 			completedAt: projects.completedAt
 		})
 		.from(projects)
 		.innerJoin(areas, eq(projects.areaId, areas.id))
 		.orderBy(asc(areas.nameKey), asc(projects.nameKey), asc(projects.id))
 		.all();
+}
+
+/** Every Project id, active or completed, used to validate a remembered Project route. */
+export function listProjectIds(db: CocoDatabase): number[] {
+	return db
+		.select({ id: projects.id })
+		.from(projects)
+		.all()
+		.map((project) => project.id);
 }
 
 export function listAreaProjects(db: CocoDatabase, areaId: number): ProjectWithCounts[] {

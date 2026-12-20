@@ -6,6 +6,7 @@
  */
 
 export const EMPTY_CHECKLIST_TEXT_MESSAGE = 'Give the checklist item some text before saving.';
+export const CHECKLIST_ORDER_MESSAGE = 'Checklist order must include every item exactly once.';
 
 export type ChecklistTextValidation = { ok: true; text: string } | { ok: false; message: string };
 
@@ -45,4 +46,23 @@ export function moveChecklistItem<T extends { id: number }>(
 	const next = [...items];
 	[next[index], next[target]] = [next[target], next[index]];
 	return next;
+}
+
+export type ChecklistOrderValidation = { ok: true } | { ok: false; message: string };
+
+/**
+ * Check that a reordered list names every existing checklist item exactly
+ * once, with no duplicates or unknown ids.
+ */
+export function validateChecklistOrder(
+	orderedIds: readonly number[],
+	existingIds: readonly number[]
+): ChecklistOrderValidation {
+	const uniqueIds = new Set(orderedIds);
+	const existing = new Set(existingIds);
+	const matches =
+		uniqueIds.size === orderedIds.length &&
+		orderedIds.length === existingIds.length &&
+		orderedIds.every((id) => existing.has(id));
+	return matches ? { ok: true } : { ok: false, message: CHECKLIST_ORDER_MESSAGE };
 }

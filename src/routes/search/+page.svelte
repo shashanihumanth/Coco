@@ -8,10 +8,12 @@
 	import DetailsPanel from '#lib/components/DetailsPanel.svelte';
 	import OpenTaskRow from '#lib/components/OpenTaskRow.svelte';
 	import QuickAdd from '#lib/components/QuickAdd.svelte';
+	import ShortcutHints from '#lib/components/ShortcutHints.svelte';
 	import { captureDefaults } from '#lib/domain/capture-context';
 	import { formatCompletedAt } from '#lib/domain/format-date';
 	import type { Priority } from '#lib/domain/priority';
 	import { parseQuickAddInput } from '#lib/domain/quick-add';
+	import type { ShortcutEntry } from '#lib/domain/shortcuts';
 	import { extractInlineTags } from '#lib/domain/tags';
 	import { validateTaskTitle } from '#lib/domain/task-title';
 	import type { TagRecord } from '#lib/server/repositories/tags';
@@ -67,6 +69,17 @@
 	}
 
 	let { data }: { data: PageData } = $props();
+
+	const searchTips: ShortcutEntry[] = [
+		{ keys: ['/'], label: 'Focus search' },
+		{ keys: ['↑', '↓'], label: 'Browse results' },
+		{ keys: ['Enter'], label: 'Open result' }
+	];
+
+	const noResultsHints: ShortcutEntry[] = [
+		{ keys: ['/'], label: 'Focus search' },
+		{ keys: ['Esc'], label: 'Clear search' }
+	];
 
 	let query = $state(untrack(() => data.initialQuery));
 	let tasks = $state<SearchTask[]>([]);
@@ -528,23 +541,7 @@
 			<p class="empty-copy">
 				Search Task titles, notes, checklist items, Tags, Projects, and Areas as you type.
 			</p>
-			<ul class="hints" aria-label="Search tips">
-				<li>
-					<kbd class="keycap">/</kbd>
-					<span>Focus search</span>
-				</li>
-				<li>
-					<span class="hint-keys">
-						<kbd class="keycap">↑</kbd>
-						<kbd class="keycap">↓</kbd>
-					</span>
-					<span>Browse results</span>
-				</li>
-				<li>
-					<kbd class="keycap">Enter</kbd>
-					<span>Open result</span>
-				</li>
-			</ul>
+			<ShortcutHints label="Search tips" hints={searchTips} />
 		</section>
 	{:else if showNoResults}
 		<section class="empty-card" aria-labelledby="search-no-results-title">
@@ -558,6 +555,7 @@
 			<div class="empty-actions">
 				<button type="button" class="secondary-button" onclick={clearSearch}>Clear search</button>
 			</div>
+			<ShortcutHints hints={noResultsHints} />
 		</section>
 	{:else if showResults}
 		<div class="search-results" id="search-results">
@@ -905,44 +903,6 @@
 		white-space: nowrap;
 	}
 
-	.empty-card {
-		width: 100%;
-		max-width: 520px;
-		margin: auto;
-		padding: 32px 32px 28px;
-		background-color: var(--paper-raised);
-		border: 1px solid var(--rule);
-		border-radius: 12px;
-		box-shadow: var(--shadow-paper);
-		text-align: center;
-		animation: settle var(--motion-slow) var(--ease-out) both;
-	}
-
-	.empty-mark {
-		display: flex;
-		justify-content: center;
-		margin-bottom: 14px;
-		transform: rotate(-3deg);
-	}
-
-	.empty-title {
-		font-family: 'Instrument Serif', Georgia, serif;
-		font-size: 2rem;
-		font-weight: 400;
-		line-height: 1.1;
-		letter-spacing: -0.015em;
-		color: var(--ink);
-		overflow-wrap: anywhere;
-	}
-
-	.empty-copy {
-		max-width: 46ch;
-		margin: 12px auto 0;
-		color: var(--ink-soft);
-		font-size: 0.9375rem;
-		line-height: 1.55;
-	}
-
 	.empty-actions {
 		display: flex;
 		justify-content: center;
@@ -972,43 +932,6 @@
 		color: var(--ink);
 	}
 
-	.hints {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: center;
-		gap: 10px 20px;
-		margin-top: 24px;
-		padding-top: 20px;
-		border-top: 1px solid var(--rule);
-	}
-
-	.hints li {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-		color: var(--ink-muted);
-		font-size: 0.8125rem;
-		line-height: 1.3;
-	}
-
-	.hint-keys {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-	}
-
-	@keyframes settle {
-		from {
-			opacity: 0;
-			transform: translateY(6px);
-		}
-		to {
-			opacity: 1;
-			transform: translateY(0);
-		}
-	}
-
 	@media (max-width: 767px) {
 		.new-task-label,
 		.new-task-key {
@@ -1023,18 +946,6 @@
 	}
 
 	@media (max-width: 480px) {
-		.empty-card {
-			padding: 24px 20px;
-		}
-
-		.empty-title {
-			font-size: 1.75rem;
-		}
-
-		.hints {
-			gap: 10px 14px;
-		}
-
 		.task-row,
 		.jump-row {
 			gap: 10px;

@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, max } from 'drizzle-orm';
 import type { CocoDatabase } from '../db/connection';
 import { checklistItems, projects, taskTags, tasks } from '../db/schema';
-import { validateChecklistText } from '#lib/domain/checklist';
+import { validateChecklistOrder, validateChecklistText } from '#lib/domain/checklist';
 import { sortAllTasks, sortTodayTasks, sortUpcomingTasks } from '#lib/domain/due-date';
 import type { Priority } from '#lib/domain/priority';
 import {
@@ -463,7 +463,7 @@ export function updateTask(db: CocoDatabase, id: number, input: UpdateTaskInput)
 					dueTime: input.dueTime,
 					priority: input.priority
 				},
-				{ dueDate: existing.dueDate, dueTime: existing.dueTime }
+				{ dueDate: existing.dueDate }
 			);
 			if (!schedule.ok) throw new TaskValidationError(schedule.message, schedule.field);
 			Object.assign(changes, schedule.changes);
@@ -697,17 +697,12 @@ export function reorderChecklistItems(
 			.orderBy(asc(checklistItems.position), asc(checklistItems.id))
 			.all();
 
-		const uniqueIds = new Set(orderedIds);
-		const existingIds = new Set(existing.map((item) => item.id));
-		const matches =
-			uniqueIds.size === orderedIds.length &&
-			orderedIds.length === existing.length &&
-			orderedIds.every((id) => existingIds.has(id));
-		if (!matches) {
-			throw new ChecklistValidationError(
-				'Checklist order must include every item exactly once.',
-				'itemIds'
-			);
+		const order = validateChecklistOrder(
+			orderedIds,
+			existing.map((item) => item.id)
+		);
+		if (!order.ok) {
+			throw new ChecklistValidationError(order.message, 'itemIds');
 		}
 
 		const byId = new Map(existing.map((item) => [item.id, item]));

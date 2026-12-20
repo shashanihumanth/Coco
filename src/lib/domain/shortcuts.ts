@@ -29,6 +29,13 @@ export function gotoPathForKey(key: string): string | null {
 	return GOTO_PATHS[normalized] ?? null;
 }
 
+/** The three primary shortcuts shown in empty states across the app. */
+export const EMPTY_STATE_SHORTCUT_HINTS: ShortcutEntry[] = [
+	{ keys: ['n'], label: 'New Task' },
+	{ keys: ['/'], label: 'Search' },
+	{ keys: ['?'], label: 'Shortcuts' }
+];
+
 export const SHORTCUT_SECTIONS: ShortcutSection[] = [
 	{
 		title: 'General',

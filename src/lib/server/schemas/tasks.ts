@@ -1,22 +1,28 @@
 import { z } from 'zod';
 import { isValidDueDate, isValidDueTime } from '#lib/domain/due-date';
 import { isPriority, type Priority } from '#lib/domain/priority';
+import {
+	DUE_TIME_REQUIRES_DATE_MESSAGE,
+	INVALID_DUE_DATE_MESSAGE,
+	INVALID_DUE_TIME_MESSAGE,
+	INVALID_PRIORITY_MESSAGE
+} from '#lib/domain/task-scheduling';
 import { EMPTY_TASK_TITLE_MESSAGE, normalizeTaskTitle } from '#lib/domain/task-title';
 import { tagNameSchema } from './tags';
 
 const dueDateSchema = z
-	.string({ error: 'Choose a valid due date.' })
-	.refine(isValidDueDate, { message: 'Choose a valid due date.' })
+	.string({ error: INVALID_DUE_DATE_MESSAGE })
+	.refine(isValidDueDate, { message: INVALID_DUE_DATE_MESSAGE })
 	.nullable();
 
 const dueTimeSchema = z
-	.string({ error: 'Choose a valid time.' })
-	.refine(isValidDueTime, { message: 'Choose a valid time.' })
+	.string({ error: INVALID_DUE_TIME_MESSAGE })
+	.refine(isValidDueTime, { message: INVALID_DUE_TIME_MESSAGE })
 	.nullable();
 
 const prioritySchema = z
-	.string({ error: 'Choose None, Low, Medium, or High.' })
-	.refine(isPriority, { message: 'Choose None, Low, Medium, or High.' })
+	.string({ error: INVALID_PRIORITY_MESSAGE })
+	.refine(isPriority, { message: INVALID_PRIORITY_MESSAGE })
 	.transform((value) => value as Priority);
 
 /**
@@ -45,7 +51,7 @@ export const createTaskSchema = z
 	.refine(
 		(value) => value.dueTime === undefined || value.dueTime === null || Boolean(value.dueDate),
 		{
-			message: 'Set a due date before adding a time.',
+			message: DUE_TIME_REQUIRES_DATE_MESSAGE,
 			path: ['dueTime']
 		}
 	);
