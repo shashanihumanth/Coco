@@ -8,6 +8,10 @@ function clearEverything(): void {
 	if (!dataDir) return;
 	const db = new Database(path.join(dataDir, 'coco.db'));
 	try {
+		db.pragma('foreign_keys = ON');
+		db.prepare('DELETE FROM task_tags').run();
+		db.prepare('DELETE FROM tags').run();
+		db.prepare('DELETE FROM checklist_items').run();
 		db.prepare('DELETE FROM tasks').run();
 		db.prepare('DELETE FROM projects').run();
 		db.prepare('DELETE FROM areas').run();
@@ -222,5 +226,21 @@ test('the reorder handle is labeled, keyboard-operable, and meets the 360px qual
 	await page.getByRole('button', { name: 'Open navigation' }).click();
 	await sidebar(page).getByRole('link', { name: 'Completed' }).click();
 	await expect(page.getByRole('heading', { level: 1, name: 'Completed' })).toBeVisible();
+	await expect(page.locator('.drag-handle')).toHaveCount(0);
+});
+
+test('Tag pages stay automatically sorted and offer no manual reordering', async ({ page }) => {
+	await page.keyboard.press('n');
+	await titleInput(page).fill('Later task #work');
+	await titleInput(page).press('Enter');
+	await expect(row(page, 'Later task')).toBeVisible();
+	await titleInput(page).fill('Earlier task #work');
+	await titleInput(page).press('Enter');
+	await expect(row(page, 'Earlier task')).toBeVisible();
+	await titleInput(page).press('Escape');
+
+	await sidebar(page).getByRole('link', { name: 'work' }).click();
+	await expect(page.getByRole('heading', { level: 1, name: '#work' })).toBeVisible();
+	await expect(taskTitles(page)).toHaveText(['Earlier task', 'Later task']);
 	await expect(page.locator('.drag-handle')).toHaveCount(0);
 });

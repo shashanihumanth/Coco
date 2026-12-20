@@ -33,7 +33,8 @@
 	}: Props = $props();
 
 	let items = $derived(tasks);
-	let reordering = $state(false);
+	let syncing = $state(false);
+	let pendingOrder: { taskIds: number[]; focusId?: number } | null = null;
 	let errorMessage = $state<string | null>(null);
 	let statusMessage = $state('');
 	let draggedId = $state<number | null>(null);
@@ -44,54 +45,82 @@
 		return first.length === second.length && first.every((id, index) => id === second[index]);
 	}
 
-	async function persistOrder(nextIds: number[], focusId?: number) {
-		const previous = items;
+	function focusHandle(id: number) {
+		void tick().then(() => {
+			document.querySelector<HTMLElement>(`[data-reorder-handle="${id}"]`)?.focus();
+		});
+	}
+
+	function queueOrder(nextIds: number[], focusId?: number) {
 		const byId = new Map(items.map((task) => [task.id, task]));
 		items = nextIds
 			.map((id) => byId.get(id))
 			.filter((task): task is TaskListItem => task !== undefined);
-		reordering = true;
+		if (focusId !== undefined) focusHandle(focusId);
+		pendingOrder = { taskIds: nextIds, focusId };
+		if (!syncing) void flushOrder();
+	}
+
+	async function flushOrder() {
+		syncing = true;
 		errorMessage = null;
+		let failed = false;
 		try {
-			const response = await fetch('/api/tasks/reorder', {
-				method: 'PUT',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ projectId, taskIds: nextIds })
-			});
-			if (!response.ok) {
-				let message = 'Coco could not save the new Task order.';
+			while (pendingOrder) {
+				const { taskIds, focusId } = pendingOrder;
+				pendingOrder = null;
+				let response: Response;
 				try {
-					const payload = (await response.json()) as { error?: { message?: string } };
-					if (typeof payload?.error?.message === 'string') message = payload.error.message;
+					response = await fetch('/api/tasks/reorder', {
+						method: 'PUT',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ projectId, taskIds })
+					});
 				} catch {
-					// Keep the fallback message when the response is not JSON.
+					failed = true;
+					errorMessage = 'Coco could not reach the server. Try again.';
+					break;
 				}
-				items = previous;
-				errorMessage = message;
-				return;
+				if (!response.ok) {
+					let message = 'Coco could not save the new Task order.';
+					try {
+						const payload = (await response.json()) as { error?: { message?: string } };
+						if (typeof payload?.error?.message === 'string') message = payload.error.message;
+					} catch {
+						// Keep the fallback message when the response is not JSON.
+					}
+					failed = true;
+					errorMessage = message;
+					break;
+				}
+				if (focusId !== undefined) {
+					await tick();
+					document.querySelector<HTMLElement>(`[data-reorder-handle="${focusId}"]`)?.focus();
+				}
 			}
-			await invalidateAll();
-		} catch {
-			items = previous;
-			errorMessage = 'Coco could not reach the server. Try again.';
 		} finally {
-			reordering = false;
-			if (focusId !== undefined) {
-				await tick();
-				document.querySelector<HTMLElement>(`[data-reorder-handle="${focusId}"]`)?.focus();
+			if (failed) {
+				pendingOrder = null;
 			}
+			try {
+				await invalidateAll();
+			} catch {
+				items = tasks;
+			}
+			syncing = false;
+			if (pendingOrder) void flushOrder();
 		}
 	}
 
 	function moveBy(id: number, delta: number) {
-		if (!reorderable || reordering) return;
+		if (!reorderable) return;
 		const currentIds = items.map((task) => task.id);
 		const nextIds = moveTaskBy(currentIds, id, delta);
 		if (sameOrder(currentIds, nextIds)) return;
 		const title = items.find((task) => task.id === id)?.title ?? '';
 		const position = nextIds.indexOf(id) + 1;
 		statusMessage = `Moved “${title}” to position ${position} of ${nextIds.length}.`;
-		void persistOrder(nextIds, id);
+		queueOrder(nextIds, id);
 	}
 
 	function clearDragState() {
@@ -101,7 +130,7 @@
 	}
 
 	function handleDragStart(id: number, event: DragEvent) {
-		if (!reorderable || reordering) {
+		if (!reorderable) {
 			event.preventDefault();
 			return;
 		}
@@ -136,14 +165,14 @@
 		const dragged = draggedId;
 		const placement = dropPlacement ?? 'before';
 		clearDragState();
-		if (dragged === targetId || reordering) return;
+		if (dragged === targetId) return;
 		const currentIds = items.map((task) => task.id);
 		const nextIds = insertTaskRelative(currentIds, dragged, targetId, placement);
 		if (sameOrder(currentIds, nextIds)) return;
 		const title = items.find((task) => task.id === dragged)?.title ?? '';
 		const position = nextIds.indexOf(dragged) + 1;
 		statusMessage = `Moved “${title}” to position ${position} of ${nextIds.length}.`;
-		void persistOrder(nextIds, dragged);
+		queueOrder(nextIds, dragged);
 	}
 </script>
 

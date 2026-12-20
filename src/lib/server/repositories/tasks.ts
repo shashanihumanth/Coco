@@ -344,7 +344,7 @@ export function reorderTasks(
 			return { ...existingById.get(id)!, position: index };
 		});
 	});
-	return attachChecklists(db, reordered);
+	return attachRelations(db, reordered);
 }
 
 /**
