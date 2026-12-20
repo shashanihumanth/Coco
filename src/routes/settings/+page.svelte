@@ -169,9 +169,7 @@
 		border-radius: var(--radius-sm);
 		background-color: var(--paper);
 		cursor: pointer;
-		transition:
-			background-color var(--motion-fast) var(--ease-out),
-			border-color var(--motion-fast) var(--ease-out);
+		transition: border-color var(--motion-fast) var(--ease-out);
 	}
 
 	.theme-option:hover {
