@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { tick, type Snippet } from 'svelte';
 	import { Menu } from '@lucide/svelte';
+	import type { ViewId } from '#lib/domain/last-view';
 	import AppSidebar from './AppSidebar.svelte';
 
 	interface Props {
-		current: 'inbox' | 'completed';
+		current: ViewId;
 		title: string;
 		countText: string;
 		countAriaLabel: string;
