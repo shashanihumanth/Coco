@@ -13,6 +13,7 @@
 	completedTasks={data.completed}
 	tags={data.tags}
 	areas={data.sidebarAreas}
+	projects={data.paletteProjects}
 	contextTagName={data.tag.name}
 	listAriaLabel={`${data.tag.name} Tasks`}
 	emptyTitle={`No open Tasks tagged #${data.tag.name}.`}

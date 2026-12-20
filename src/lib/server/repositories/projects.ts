@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import type { CocoDatabase } from '../db/connection';
 import { areas, projects, tasks } from '../db/schema';
 import { PROJECT_NAME_REQUIRED_MESSAGE, nameKey, validateName } from '#lib/domain/names';
+import type { PaletteProjectView } from '#lib/domain/view-types';
 import { cleanupUnusedTags } from './tags';
 
 export interface ProjectRecord {
@@ -299,6 +300,22 @@ export function listSidebarAreas(db: CocoDatabase): SidebarArea[] {
 		name: area.name,
 		projects: byArea.get(area.id) ?? []
 	}));
+}
+
+/** Every Project, active or completed, for command palette navigation. */
+export function listPaletteProjects(db: CocoDatabase): PaletteProjectView[] {
+	return db
+		.select({
+			id: projects.id,
+			name: projects.name,
+			areaId: projects.areaId,
+			areaName: areas.name,
+			completedAt: projects.completedAt
+		})
+		.from(projects)
+		.innerJoin(areas, eq(projects.areaId, areas.id))
+		.orderBy(asc(areas.nameKey), asc(projects.nameKey), asc(projects.id))
+		.all();
 }
 
 export function listAreaProjects(db: CocoDatabase, areaId: number): ProjectWithCounts[] {

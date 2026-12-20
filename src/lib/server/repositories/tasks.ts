@@ -2,22 +2,17 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, max } from 'drizzle-orm
 import type { CocoDatabase } from '../db/connection';
 import { checklistItems, projects, taskTags, tasks } from '../db/schema';
 import { validateChecklistText } from '#lib/domain/checklist';
-import {
-	isValidDueDate,
-	isValidDueTime,
-	sortAllTasks,
-	sortTodayTasks,
-	sortUpcomingTasks
-} from '#lib/domain/due-date';
-import { isPriority, type Priority } from '#lib/domain/priority';
+import { sortAllTasks, sortTodayTasks, sortUpcomingTasks } from '#lib/domain/due-date';
+import type { Priority } from '#lib/domain/priority';
 import {
 	extractInlineTags,
+	resolveTaskTagNames,
 	sortTagCompletedTasks,
-	sortTagOpenTasks,
-	tagNameKey,
-	validateTagName
+	sortTagOpenTasks
 } from '#lib/domain/tags';
+import { resolveCreateSchedule, resolveScheduleUpdate } from '#lib/domain/task-scheduling';
 import { validateTaskTitle } from '#lib/domain/task-title';
+import { validateTaskOrderIds } from '#lib/domain/task-order';
 import {
 	TagValidationError,
 	cleanupUnusedTags,
@@ -244,34 +239,6 @@ export function listCompletedTasksForTag(db: CocoDatabase, tagId: number): TaskR
 	return sortTagCompletedTasks(tasksWithTag);
 }
 
-function validateSchedulingFields(input: {
-	dueDate?: string | null;
-	dueTime?: string | null;
-	priority?: Priority;
-}): { dueDate?: string | null; dueTime?: string | null; priority?: Priority } {
-	const changes: { dueDate?: string | null; dueTime?: string | null; priority?: Priority } = {};
-
-	if (input.dueDate !== undefined) {
-		if (input.dueDate !== null && !isValidDueDate(input.dueDate)) {
-			throw new TaskValidationError('Choose a valid due date.', 'dueDate');
-		}
-		changes.dueDate = input.dueDate;
-	}
-	if (input.dueTime !== undefined) {
-		if (input.dueTime !== null && !isValidDueTime(input.dueTime)) {
-			throw new TaskValidationError('Choose a valid time.', 'dueTime');
-		}
-		changes.dueTime = input.dueTime;
-	}
-	if (input.priority !== undefined) {
-		if (!isPriority(input.priority)) {
-			throw new TaskValidationError('Choose None, Low, Medium, or High.', 'priority');
-		}
-		changes.priority = input.priority;
-	}
-	return changes;
-}
-
 export function listProjectOpenTasks(db: CocoDatabase, projectId: number): TaskRecord[] {
 	const rows = db
 		.select(taskColumns)
@@ -326,18 +293,12 @@ export function reorderTasks(
 			)
 			.all();
 
-		const uniqueIds = new Set(orderedIds);
 		const existingById = new Map(existing.map((task) => [task.id, task]));
-		const matches =
-			uniqueIds.size === orderedIds.length &&
-			orderedIds.length === existing.length &&
-			orderedIds.every((id) => existingById.has(id));
-		if (!matches) {
-			throw new TaskValidationError(
-				'Task order must include every open Task in this list exactly once.',
-				'taskIds'
-			);
-		}
+		const order = validateTaskOrderIds(
+			orderedIds,
+			existing.map((task) => task.id)
+		);
+		if (!order.ok) throw new TaskValidationError(order.message, 'taskIds');
 
 		return orderedIds.map((id, index) => {
 			tx.update(tasks).set({ position: index }).where(eq(tasks.id, id)).run();
@@ -362,32 +323,19 @@ export function createTask(db: CocoDatabase, input: CreateTaskInput): CapturedTa
 	const title = titleValidation.title;
 	const projectId = input.projectId ?? null;
 
-	const explicitTagNames: string[] = [];
-	for (const rawName of input.tagNames ?? []) {
-		const validation = validateTagName(rawName);
-		if (!validation.ok) throw new TagValidationError(validation.message);
-		explicitTagNames.push(validation.name);
-	}
-	const tagNames: string[] = [];
-	const seenTagKeys = new Set<string>();
-	for (const name of [...explicitTagNames, ...parsed.tags]) {
-		const key = tagNameKey(name);
-		if (seenTagKeys.has(key)) continue;
-		seenTagKeys.add(key);
-		tagNames.push(name);
-	}
+	const tagNamesResult = resolveTaskTagNames(input.tagNames ?? [], parsed.tags);
+	if (!tagNamesResult.ok) throw new TagValidationError(tagNamesResult.message);
+	const tagNames = tagNamesResult.names;
 
 	const createdAt = (input.now ?? new Date()).toISOString();
-	const scheduling = validateSchedulingFields({
-		dueDate: input.dueDate ?? null,
-		dueTime: input.dueTime ?? null,
-		priority: input.priority ?? 'none'
+	const scheduleResult = resolveCreateSchedule({
+		dueDate: input.dueDate,
+		dueTime: input.dueTime,
+		priority: input.priority
 	});
-	const dueDate = scheduling.dueDate ?? null;
-	const dueTime = dueDate === null ? null : (scheduling.dueTime ?? null);
-	if (dueDate === null && scheduling.dueTime !== undefined && scheduling.dueTime !== null) {
-		throw new TaskValidationError('Set a due date before adding a time.', 'dueTime');
-	}
+	if (!scheduleResult.ok)
+		throw new TaskValidationError(scheduleResult.message, scheduleResult.field);
+	const { dueDate, dueTime, priority } = scheduleResult.schedule;
 
 	const inserted = db.transaction((tx) => {
 		if (projectId !== null) {
@@ -415,7 +363,7 @@ export function createTask(db: CocoDatabase, input: CreateTaskInput): CapturedTa
 				notes: '',
 				dueDate,
 				dueTime,
-				priority: scheduling.priority ?? 'none',
+				priority,
 				completedAt: null,
 				position: (last?.position ?? -1) + 1,
 				createdAt
@@ -509,28 +457,16 @@ export function updateTask(db: CocoDatabase, id: number, input: UpdateTaskInput)
 			input.dueDate !== undefined ||
 			input.dueTime !== undefined
 		) {
-			Object.assign(
-				changes,
-				validateSchedulingFields({
+			const schedule = resolveScheduleUpdate(
+				{
 					dueDate: input.dueDate,
 					dueTime: input.dueTime,
 					priority: input.priority
-				})
+				},
+				{ dueDate: existing.dueDate, dueTime: existing.dueTime }
 			);
-
-			const effectiveDueDate = input.dueDate !== undefined ? input.dueDate : existing.dueDate;
-			let effectiveDueTime = input.dueTime !== undefined ? input.dueTime : existing.dueTime;
-
-			if (effectiveDueDate === null) {
-				if (input.dueTime !== undefined && input.dueTime !== null) {
-					throw new TaskValidationError('Set a due date before adding a time.', 'dueTime');
-				}
-				changes.dueTime = null;
-				effectiveDueTime = null;
-			}
-			if (effectiveDueDate !== null && effectiveDueTime !== null && input.dueTime === undefined) {
-				changes.dueTime = existing.dueTime;
-			}
+			if (!schedule.ok) throw new TaskValidationError(schedule.message, schedule.field);
+			Object.assign(changes, schedule.changes);
 		}
 		if (Object.keys(changes).length === 0) {
 			return existing;

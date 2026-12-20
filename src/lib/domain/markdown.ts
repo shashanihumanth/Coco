@@ -3,7 +3,8 @@
  *
  * Notes are stored as plain Markdown text. Rendering escapes all text, strips
  * raw HTML (including scripts and event handlers), and allows only http(s),
- * mailto and same-site relative links.
+ * mailto and same-site relative links. Images are outside the supported
+ * Markdown subset: image syntax renders its escaped alt text, never `<img>`.
  */
 
 const UNSAFE_SCHEME = /^(?:javascript|vbscript|data|file):/i;
@@ -82,17 +83,15 @@ function renderInline(raw: string, allowLinks = true): string {
 			const link = rest.match(/^\[([^\]]*)\]\(([^)]*)\)/);
 			if (link) {
 				const label = link[1];
-				const rawUrl = link[2].trim().split(/\s+/)[0] ?? '';
-				const url = safeUrl(rawUrl);
 				const labelHtml = renderEmphasis(escapeHtml(stripRawHtml(label)));
-				if (url) {
-					if (isImage) {
-						output += `<img src="${escapeHtml(url)}" alt="${escapeHtml(stripRawHtml(label))}" loading="lazy">`;
-					} else {
-						output += `<a href="${escapeHtml(url)}" rel="noopener noreferrer">${labelHtml}</a>`;
-					}
-				} else {
+				if (isImage) {
 					output += labelHtml;
+				} else {
+					const rawUrl = link[2].trim().split(/\s+/)[0] ?? '';
+					const url = safeUrl(rawUrl);
+					output += url
+						? `<a href="${escapeHtml(url)}" rel="noopener noreferrer">${labelHtml}</a>`
+						: labelHtml;
 				}
 				index += link[0].length + (isImage ? 1 : 0);
 				continue;

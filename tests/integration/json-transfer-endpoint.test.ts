@@ -173,6 +173,32 @@ describe('/api/export and /api/import', () => {
 		expect(listAreas(db)).toHaveLength(1);
 	});
 
+	it('rejects duplicate or dangling records as invalid with a clear 400 message', async () => {
+		seedExisting();
+		const exported = await exportResponse();
+		const { db } = getDatabase();
+		const document = exported.body as {
+			areas: Array<{ id: number; name: string; createdAt: string }>;
+		};
+		const bad = {
+			...(exported.body as Record<string, unknown>),
+			areas: [
+				...document.areas,
+				{
+					id: 99,
+					name: document.areas[0].name.toUpperCase(),
+					createdAt: '2026-12-21T09:00:00.000Z'
+				}
+			]
+		};
+
+		const result = await importResponse(JSON.stringify(bad));
+		expect(result.status).toBe(400);
+		if (result.payload.ok) throw new Error('expected rejection');
+		expect(result.payload.error.message).toMatch(/Duplicate Area name/);
+		expect(listAreas(db).map((area) => area.name)).toEqual(['Existing area']);
+	});
+
 	it('returns a 500 when the database rejects a valid payload mid-transaction and keeps data', async () => {
 		seedExisting();
 		const exported = await exportResponse();
@@ -187,6 +213,7 @@ describe('/api/export and /api/import', () => {
 		const payload = {
 			...(exported.body as Record<string, unknown>),
 			tasks: [
+				...((exported.body as { tasks: unknown[] }).tasks ?? []),
 				{
 					id: 9,
 					projectId: null,

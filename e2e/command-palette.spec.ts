@@ -35,7 +35,12 @@ function seedArea(name: string): number {
 	}
 }
 
-function seedProject(areaId: number, name: string, notes = ''): number {
+function seedProject(
+	areaId: number,
+	name: string,
+	notes = '',
+	completedAt: string | null = null
+): number {
 	const dataDir = process.env.COCO_E2E_DATA_DIR;
 	if (!dataDir) throw new Error('COCO_E2E_DATA_DIR is not set');
 	const db = new Database(path.join(dataDir, 'coco.db'));
@@ -43,9 +48,9 @@ function seedProject(areaId: number, name: string, notes = ''): number {
 		db.pragma('busy_timeout = 5000');
 		const result = db
 			.prepare(
-				'INSERT INTO projects (area_id, name, name_key, notes, completed_at, created_at) VALUES (?, ?, ?, ?, NULL, ?)'
+				'INSERT INTO projects (area_id, name, name_key, notes, completed_at, created_at) VALUES (?, ?, ?, ?, ?, ?)'
 			)
-			.run(areaId, name, name.trim().toLowerCase(), notes, new Date().toISOString());
+			.run(areaId, name, name.trim().toLowerCase(), notes, completedAt, new Date().toISOString());
 		return Number(result.lastInsertRowid);
 	} finally {
 		db.close();
@@ -303,6 +308,24 @@ test('palette Task search reuses Search behavior and selecting a Task opens its 
 	await expect(palette(page)).toBeHidden();
 	await expect(page).toHaveURL(/\/search\?q=errand&open=\d+$/);
 	await expect(detail.getByRole('textbox', { name: 'Title' })).toHaveValue('Unrelated errand');
+});
+
+test('command palette includes completed Projects and navigates to them', async ({ page }) => {
+	const areaId = seedArea('Client Alpha');
+	const projectId = seedProject(areaId, 'Shipped Website', '', '2026-03-01T09:00:00.000Z');
+
+	await gotoInbox(page);
+	await openPalette(page);
+	const option = palette(page).getByRole('option', { name: 'Shipped Website', exact: true });
+	await expect(option).toBeVisible();
+	await expect(option).toContainText('Completed Project');
+
+	await paletteInput(page).fill('shipped');
+	await expect(option).toBeVisible();
+	await option.click();
+	await expect(palette(page)).toBeHidden();
+	await expect(page).toHaveURL(new RegExp(`/projects/${projectId}$`));
+	await expect(page.getByRole('heading', { level: 1, name: 'Shipped Website' })).toBeVisible();
 });
 
 test('direct shortcuts work outside inputs, are ignored while typing, and the cheatsheet opens with ? and closes with Esc', async ({

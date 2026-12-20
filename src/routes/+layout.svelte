@@ -2,9 +2,12 @@
 	import '../app.css';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { LAST_VIEW_STORAGE_KEY, lastViewLaunchPath, viewIdForPath } from '#lib/domain/last-view';
+	import {
+		LAST_VIEW_STORAGE_KEY,
+		lastViewLaunchPath,
+		rememberablePath
+	} from '#lib/domain/last-view';
 
 	let { children } = $props();
 	let ready = $state(false);
@@ -19,7 +22,9 @@
 
 		const launchPath = lastViewLaunchPath(stored);
 		if (page.url.pathname === '/' && launchPath) {
-			void goto(resolve(launchPath), { replaceState: true }).finally(() => {
+			// launchPath is validated as a safe same-site app path by the domain rule.
+			// eslint-disable-next-line svelte/no-navigation-without-resolve
+			void goto(launchPath, { replaceState: true }).finally(() => {
 				ready = true;
 			});
 			return;
@@ -29,10 +34,10 @@
 
 	$effect(() => {
 		if (!ready) return;
-		const view = viewIdForPath(page.url.pathname);
-		if (!view) return;
+		const remembered = rememberablePath(page.url.pathname);
+		if (!remembered) return;
 		try {
-			window.localStorage.setItem(LAST_VIEW_STORAGE_KEY, view);
+			window.localStorage.setItem(LAST_VIEW_STORAGE_KEY, remembered);
 		} catch {
 			// Storage may be unavailable; the Inbox remains the fallback.
 		}

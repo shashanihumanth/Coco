@@ -117,9 +117,9 @@ function readBackupFiles(dataDir: string): BackupFile[] {
 }
 
 export function pruneBackups(dataDir: string): string[] {
-	const files = readBackupFiles(dataDir);
+	const dailyFiles = readBackupFiles(dataDir).filter((entry) => entry.kind === 'daily');
 	const removed: string[] = [];
-	for (const entry of files.slice(BACKUP_RETENTION)) {
+	for (const entry of dailyFiles.slice(BACKUP_RETENTION)) {
 		try {
 			fs.rmSync(entry.path, { force: true });
 			removed.push(entry.file);

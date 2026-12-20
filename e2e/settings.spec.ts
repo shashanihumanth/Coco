@@ -278,6 +278,7 @@ test('Settings is keyboard and screen-reader accessible, meets the quality bar, 
 	await page.emulateMedia({ colorScheme: 'light' });
 
 	// 360px: reachable through the off-canvas sidebar, no overflow, usable controls.
+	await page.evaluate(() => localStorage.setItem('coco.lastView', '/'));
 	await page.setViewportSize({ width: 360, height: 800 });
 	await gotoInbox(page);
 	const noOverflow = async () => {

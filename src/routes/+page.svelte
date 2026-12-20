@@ -11,6 +11,7 @@
 	title="Inbox"
 	tasks={data.inbox}
 	areas={data.sidebarAreas}
+	projects={data.paletteProjects}
 	tags={data.tags}
 	listAriaLabel="Inbox Tasks"
 >

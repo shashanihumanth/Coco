@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3';
 import { drizzle, type BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
+import { foldSearchText } from '#lib/domain/search';
 import * as schema from './schema';
 
 export type CocoDatabase = BetterSQLite3Database<typeof schema>;
@@ -20,6 +21,9 @@ export function openDatabase(dbPath: string): Database.Database {
 		client.pragma('journal_mode = WAL');
 		client.pragma('foreign_keys = ON');
 		client.pragma('busy_timeout = 5000');
+		client.function('coco_fold', { deterministic: true }, (value: unknown) =>
+			typeof value === 'string' ? foldSearchText(value) : ''
+		);
 		return client;
 	} catch (error) {
 		client.close();

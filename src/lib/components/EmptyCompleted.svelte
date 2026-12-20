@@ -15,8 +15,22 @@
 	</p>
 	<a class="empty-action" href={resolve('/')}>
 		<span>Open Inbox</span>
-		<ArrowRight size={16} aria-hidden="true" />
+		<ArrowRight aria-hidden="true" size={20} strokeWidth={1.5} />
 	</a>
+	<ul class="hints" aria-label="Shortcut hints">
+		<li>
+			<kbd class="keycap">n</kbd>
+			<span>New Task</span>
+		</li>
+		<li>
+			<kbd class="keycap">/</kbd>
+			<span>Search</span>
+		</li>
+		<li>
+			<kbd class="keycap">?</kbd>
+			<span>Shortcuts</span>
+		</li>
+	</ul>
 </section>
 
 <style>
@@ -24,7 +38,7 @@
 		width: 100%;
 		max-width: 520px;
 		margin: auto;
-		padding: 36px 32px 30px;
+		padding: 32px 32px 28px;
 		background-color: var(--paper-raised);
 		border: 1px solid var(--rule);
 		border-radius: 12px;
@@ -81,6 +95,26 @@
 		background-color: var(--terracotta-deep);
 	}
 
+	.hints {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: center;
+		gap: 10px 20px;
+		margin-top: 24px;
+		padding-top: 20px;
+		border-top: 1px solid var(--rule);
+	}
+
+	.hints li {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		color: var(--ink-muted);
+		font-size: 0.8125rem;
+		line-height: 1.3;
+	}
+
 	@keyframes settle {
 		from {
 			opacity: 0;
@@ -94,11 +128,15 @@
 
 	@media (max-width: 480px) {
 		.empty-card {
-			padding: 28px 20px 24px;
+			padding: 24px 20px;
 		}
 
 		.empty-title {
 			font-size: 1.75rem;
+		}
+
+		.hints {
+			gap: 10px 14px;
 		}
 	}
 </style>

@@ -19,7 +19,7 @@
 		Projects hold the Tasks for {areaName}. Create one to give this Area's work a home.
 	</p>
 	<button type="button" class="empty-action" onclick={() => onCreate()}>
-		<Plus size={16} aria-hidden="true" />
+		<Plus aria-hidden="true" size={20} strokeWidth={1.5} />
 		<span>Create a Project</span>
 	</button>
 </section>
@@ -29,7 +29,7 @@
 		width: 100%;
 		max-width: 520px;
 		margin: auto;
-		padding: 36px 32px 30px;
+		padding: 32px 32px 28px;
 		background-color: var(--paper-raised);
 		border: 1px solid var(--rule);
 		border-radius: 12px;
@@ -99,7 +99,7 @@
 
 	@media (max-width: 480px) {
 		.empty-card {
-			padding: 28px 20px 24px;
+			padding: 24px 20px;
 		}
 
 		.empty-title {

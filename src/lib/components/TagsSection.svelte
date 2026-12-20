@@ -123,7 +123,7 @@
 								disabled={removingIds[tag.id]}
 								onclick={() => void removeTag(tag)}
 							>
-								<X size={13} aria-hidden="true" />
+								<X aria-hidden="true" size={20} strokeWidth={1.5} />
 							</button>
 						{/if}
 					</span>
@@ -162,7 +162,7 @@
 		</form>
 		{#if addError}
 			<p id="tag-add-error" class="field-error" role="alert">
-				<CircleAlert size={14} aria-hidden="true" />
+				<CircleAlert aria-hidden="true" size={20} strokeWidth={1.5} />
 				<span>{addError}</span>
 			</p>
 		{/if}
@@ -170,7 +170,7 @@
 
 	{#if listError}
 		<p class="field-error" role="alert">
-			<CircleAlert size={14} aria-hidden="true" />
+			<CircleAlert aria-hidden="true" size={20} strokeWidth={1.5} />
 			<span>{listError}</span>
 		</p>
 	{/if}

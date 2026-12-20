@@ -164,6 +164,40 @@ describe('daily backups', () => {
 		expect(fs.existsSync(path.join(folder, 'notes.txt'))).toBe(true);
 	});
 
+	it('keeps the last 7 daily copies when manual backups are created repeatedly', () => {
+		const dataDir = path.join(tempDir(), 'coco-data');
+		const folder = backupsFolderPath(dataDir);
+		const handle = prepareDatabase({ dataDir, migrationsFolder, now: day(2026, 12, 1) });
+		handle.client.close();
+		for (let date = 2; date <= 10; date += 1) {
+			fs.writeFileSync(
+				path.join(folder, `coco-2026-12-${String(date).padStart(2, '0')}.db`),
+				`daily ${date}`
+			);
+		}
+
+		const manualFiles: string[] = [];
+		for (let minute = 0; minute < 10; minute += 1) {
+			const manual = runManualBackup({ dataDir, now: day(2026, 12, 20, 11, minute) });
+			manualFiles.push(manual.file);
+		}
+
+		const names = backupNames(dataDir);
+		const dailyNames = names.filter((name) => /^coco-\d{4}-\d{2}-\d{2}\.db$/.test(name));
+		expect(dailyNames).toEqual([
+			'coco-2026-12-04.db',
+			'coco-2026-12-05.db',
+			'coco-2026-12-06.db',
+			'coco-2026-12-07.db',
+			'coco-2026-12-08.db',
+			'coco-2026-12-09.db',
+			'coco-2026-12-10.db'
+		]);
+		for (const manualFile of manualFiles) {
+			expect(names).toContain(manualFile);
+		}
+	});
+
 	it('logs a backup failure and records it without blocking startup', () => {
 		const dataDir = path.join(tempDir(), 'coco-data');
 		fs.mkdirSync(dataDir, { recursive: true });

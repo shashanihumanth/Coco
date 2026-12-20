@@ -8,3 +8,11 @@ export interface SidebarAreaView {
 	name: string;
 	projects: SidebarProjectView[];
 }
+
+export interface PaletteProjectView {
+	id: number;
+	name: string;
+	areaId: number;
+	areaName: string;
+	completedAt: string | null;
+}

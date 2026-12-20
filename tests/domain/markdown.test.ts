@@ -67,6 +67,18 @@ describe('Markdown note rendering', () => {
 		expect(html).toContain('pixel');
 	});
 
+	it('renders Markdown image syntax as escaped alt text and never as an img tag', () => {
+		const html = renderMarkdown(
+			'![Café photo](https://example.com/photo.png) and ![unsafe](javascript:alert(1))'
+		);
+
+		expect(html).not.toContain('<img');
+		expect(html).not.toContain('src=');
+		expect(html).not.toContain('javascript:');
+		expect(html).toContain('Café photo');
+		expect(html).toContain('unsafe');
+	});
+
 	it('escapes HTML-looking text inside code and paragraphs', () => {
 		const html = renderMarkdown('A < B & C\n\n`<script>`');
 

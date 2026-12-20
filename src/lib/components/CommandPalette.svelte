@@ -3,13 +3,13 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import {
+		Briefcase,
 		CalendarDays,
 		CalendarRange,
 		CircleCheck,
-		Folder,
 		Inbox,
 		Layers,
-		ListTodo,
+		ListChecks,
 		Moon,
 		Plus,
 		Search as SearchIcon,
@@ -19,7 +19,7 @@
 		X
 	} from '@lucide/svelte';
 	import type { EffectiveTheme } from '#lib/domain/theme';
-	import type { SidebarAreaView } from '#lib/domain/view-types';
+	import type { PaletteProjectView, SidebarAreaView } from '#lib/domain/view-types';
 	import type { TagRecord } from '#lib/server/repositories/tags';
 
 	interface PaletteTask {
@@ -56,6 +56,7 @@
 	interface Props {
 		open: boolean;
 		areas?: SidebarAreaView[];
+		projects?: PaletteProjectView[];
 		tags?: TagRecord[];
 		effectiveTheme: EffectiveTheme;
 		onClose: (restoreFocus?: boolean) => void;
@@ -66,6 +67,7 @@
 	let {
 		open,
 		areas = [],
+		projects = [],
 		tags = [],
 		effectiveTheme,
 		onClose,
@@ -122,7 +124,7 @@
 				label: 'All Tasks',
 				meta: 'View',
 				group: 'Views',
-				icon: ListTodo,
+				icon: ListChecks,
 				keywords: 'every open',
 				run: () => navigate(resolve('/all-tasks'))
 			},
@@ -191,18 +193,16 @@
 			});
 		}
 
-		for (const area of areas) {
-			for (const project of area.projects) {
-				seeds.push({
-					id: `project-${project.id}`,
-					label: project.name,
-					meta: 'Project',
-					group: 'Projects',
-					icon: Folder,
-					keywords: 'project',
-					run: () => navigate(resolve('/projects/[id]', { id: String(project.id) }))
-				});
-			}
+		for (const project of projects) {
+			seeds.push({
+				id: `project-${project.id}`,
+				label: project.name,
+				meta: project.completedAt ? 'Completed Project' : 'Project',
+				group: 'Projects',
+				icon: Briefcase,
+				keywords: project.completedAt ? 'project completed' : 'project',
+				run: () => navigate(resolve('/projects/[id]', { id: String(project.id) }))
+			});
 		}
 
 		for (const tag of tags) {
@@ -247,7 +247,7 @@
 			label: task.title,
 			meta: task.completedAt ? 'Completed Task' : 'Task',
 			group: 'Tasks',
-			icon: task.completedAt ? CircleCheck : ListTodo,
+			icon: task.completedAt ? CircleCheck : ListChecks,
 			run: () => {
 				const params = new URLSearchParams({ q: trimmedQuery, open: String(task.id) });
 				navigate(`${resolve('/search')}?${params.toString()}`);
@@ -414,7 +414,7 @@
 			<div class="search-row">
 				<div class="search-field">
 					<span class="search-icon" aria-hidden="true">
-						<SearchIcon size={18} />
+						<SearchIcon size={20} strokeWidth={1.5} />
 					</span>
 					<label class="sr-only" for="command-palette-input">Search commands and Tasks</label>
 					<input
@@ -442,7 +442,7 @@
 					aria-label="Close command palette"
 					onclick={() => onClose(true)}
 				>
-					<X size={18} aria-hidden="true" />
+					<X aria-hidden="true" size={20} strokeWidth={1.5} />
 				</button>
 			</div>
 
@@ -478,7 +478,7 @@
 									onmousemove={() => (activeIndex = entry.index)}
 									onclick={() => void item.run()}
 								>
-									<Icon size={18} aria-hidden="true" />
+									<Icon aria-hidden="true" size={20} strokeWidth={1.5} />
 									<span class="option-label">{item.label}</span>
 									<span class="option-meta" aria-hidden="true">{item.meta}</span>
 								</button>

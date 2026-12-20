@@ -3,7 +3,7 @@ import { comparePriority, type Priority } from './priority';
 /**
  * Tag rules shared by quick-add, the detail panel, Tag pages and the server.
  *
- * Tags are flat, name-only labels on Tasks. Names are trimmed, stored with the
+ * Tags are flat, name-only Tags on Tasks. Names are trimmed, stored with the
  * first-entered casing, and matched case-insensitively through a normalized
  * key. Inline `#tag` tokens in quick-add are stripped from the Task title.
  */
@@ -84,6 +84,37 @@ export function dedupeTagNames(names: readonly string[]): string[] {
 		result.push(validation.name);
 	}
 	return result;
+}
+
+export type TagNamesValidation = { ok: true; names: string[] } | { ok: false; message: string };
+
+/** Validate explicit Tag names in order, failing on the first blank name. */
+export function normalizeTagNames(rawNames: readonly string[]): TagNamesValidation {
+	const names: string[] = [];
+	for (const raw of rawNames) {
+		const validation = validateTagName(raw);
+		if (!validation.ok) return { ok: false, message: validation.message };
+		names.push(validation.name);
+	}
+	return { ok: true, names };
+}
+
+/** Merge inline and explicit Tag names, deduplicated case-insensitively. */
+export function mergeTagNames(
+	explicitNames: readonly string[],
+	inlineNames: readonly string[]
+): string[] {
+	return dedupeTagNames([...explicitNames, ...inlineNames]);
+}
+
+/** Resolve explicit and inline Tag names for a new Task. */
+export function resolveTaskTagNames(
+	explicitRawNames: readonly string[],
+	inlineNames: readonly string[]
+): TagNamesValidation {
+	const explicit = normalizeTagNames(explicitRawNames);
+	if (!explicit.ok) return explicit;
+	return { ok: true, names: mergeTagNames(explicit.names, inlineNames) };
 }
 
 export interface TagSortTask {

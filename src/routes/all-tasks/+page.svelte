@@ -10,6 +10,7 @@
 	title="All Tasks"
 	tasks={data.tasks}
 	areas={data.sidebarAreas}
+	projects={data.paletteProjects}
 	tags={data.tags}
 	listAriaLabel="All Tasks"
 	emptyTitle="No open Tasks."

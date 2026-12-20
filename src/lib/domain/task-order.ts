@@ -1,3 +1,22 @@
+export const TASK_ORDER_ERROR_MESSAGE =
+	'Task order must include every open Task in this list exactly once.';
+
+export type TaskOrderValidation = { ok: true } | { ok: false; message: string };
+
+/** Check that an ordered id list is an exact permutation of the existing ids. */
+export function validateTaskOrderIds(
+	orderedIds: readonly number[],
+	existingIds: readonly number[]
+): TaskOrderValidation {
+	const uniqueIds = new Set(orderedIds);
+	const existing = new Set(existingIds);
+	const matches =
+		uniqueIds.size === orderedIds.length &&
+		orderedIds.length === existingIds.length &&
+		orderedIds.every((id) => existing.has(id));
+	return matches ? { ok: true } : { ok: false, message: TASK_ORDER_ERROR_MESSAGE };
+}
+
 /**
  * Move a Task id to a target index, clamping the target to the list bounds.
  * Unknown ids leave the order unchanged.

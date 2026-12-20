@@ -10,6 +10,7 @@
 	title="Upcoming"
 	groups={data.groups}
 	areas={data.sidebarAreas}
+	projects={data.paletteProjects}
 	tags={data.tags}
 	listAriaLabel="Upcoming Tasks"
 	emptyTitle="Nothing coming up."

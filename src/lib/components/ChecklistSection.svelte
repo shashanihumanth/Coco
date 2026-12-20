@@ -296,7 +296,7 @@
 							/>
 							{#if itemErrors[item.id]}
 								<p id={`checklist-error-${item.id}`} class="field-error" role="alert">
-									<CircleAlert size={14} aria-hidden="true" />
+									<CircleAlert aria-hidden="true" size={20} strokeWidth={1.5} />
 									<span>{itemErrors[item.id]}</span>
 								</p>
 							{/if}
@@ -311,7 +311,7 @@
 								disabled={index === 0 || isItemBusy(item.id)}
 								onclick={() => void moveItem(item, 'up')}
 							>
-								<ArrowUp size={15} aria-hidden="true" />
+								<ArrowUp aria-hidden="true" size={20} strokeWidth={1.5} />
 							</button>
 							<button
 								type="button"
@@ -321,7 +321,7 @@
 								disabled={index === items.length - 1 || isItemBusy(item.id)}
 								onclick={() => void moveItem(item, 'down')}
 							>
-								<ArrowDown size={15} aria-hidden="true" />
+								<ArrowDown aria-hidden="true" size={20} strokeWidth={1.5} />
 							</button>
 							<button
 								type="button"
@@ -330,7 +330,7 @@
 								disabled={isItemBusy(item.id)}
 								onclick={() => void deleteItem(item, index)}
 							>
-								<Trash2 size={15} aria-hidden="true" />
+								<Trash2 aria-hidden="true" size={20} strokeWidth={1.5} />
 							</button>
 						</div>
 					{/if}
@@ -369,7 +369,7 @@
 		</form>
 		{#if addError}
 			<p id="checklist-add-error" class="field-error" role="alert">
-				<CircleAlert size={14} aria-hidden="true" />
+				<CircleAlert aria-hidden="true" size={20} strokeWidth={1.5} />
 				<span>{addError}</span>
 			</p>
 		{/if}
@@ -377,7 +377,7 @@
 
 	{#if listError}
 		<p class="field-error" role="alert">
-			<CircleAlert size={14} aria-hidden="true" />
+			<CircleAlert aria-hidden="true" size={20} strokeWidth={1.5} />
 			<span>{listError}</span>
 		</p>
 	{/if}

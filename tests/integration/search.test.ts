@@ -97,6 +97,28 @@ describe('Search repository', () => {
 		expect(searchCoco(db, '   ')).toEqual({ tasks: [], projects: [], areas: [] });
 	});
 
+	it('matches accented text case-insensitively across every searchable field', () => {
+		const { db } = freshDatabase();
+		const area = createArea(db, { name: 'Café Studio' });
+		const project = createProject(db, { areaId: area.id, name: 'Crème Brûlée Launch' });
+
+		const titleTask = createInboxTask(db, { title: 'CAFÉ planning' });
+		updateTask(db, titleTask.id, { notes: 'Résumé notes for later' });
+		const checklistTask = createInboxTask(db, { title: 'Menu tasting' });
+		addChecklistItem(db, checklistTask.id, { text: 'Déjà vu check' });
+		createInboxTask(db, { title: 'Order supplies #Éclair' });
+		createTask(db, { title: 'Launch tasting', projectId: project.id });
+
+		expect(searchCoco(db, 'café').tasks.map((task) => task.title)).toEqual(['CAFÉ planning']);
+		expect(searchCoco(db, 'CAFÉ').areas.map((entry) => entry.name)).toEqual(['Café Studio']);
+		expect(searchCoco(db, 'CRÈME').projects.map((entry) => entry.name)).toEqual([
+			'Crème Brûlée Launch'
+		]);
+		expect(searchCoco(db, 'RÉSUMÉ').tasks.map((task) => task.title)).toEqual(['CAFÉ planning']);
+		expect(searchCoco(db, 'déjà').tasks.map((task) => task.title)).toEqual(['Menu tasting']);
+		expect(searchCoco(db, 'éclair').tasks.map((task) => task.title)).toEqual(['Order supplies']);
+	});
+
 	it('lists open Tasks before Completed Tasks and orders Projects and Areas alphabetically', () => {
 		const { db } = freshDatabase();
 		const area = createArea(db, { name: 'Area Zeta' });

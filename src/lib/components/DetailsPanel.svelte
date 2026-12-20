@@ -444,7 +444,7 @@
 				aria-label="Close details"
 				onclick={() => onClose(false)}
 			>
-				<X size={18} aria-hidden="true" />
+				<X aria-hidden="true" size={20} strokeWidth={1.5} />
 			</button>
 		{/if}
 	</div>
@@ -454,7 +454,7 @@
 			{#if isCompleted}
 				<section class="detail-section" aria-labelledby="completed-task-title">
 					<p class="completed-banner">
-						<Check size={14} aria-hidden="true" />
+						<Check aria-hidden="true" size={20} strokeWidth={1.5} />
 						<span>Completed {formatCompletedAt(task.completedAt)}</span>
 					</p>
 					<h2 id="completed-task-title" class="detail-task-title">{task.title}</h2>
@@ -501,7 +501,7 @@
 						disabled={busy}
 						onclick={() => void reopenExisting()}
 					>
-						<RotateCcw size={16} aria-hidden="true" />
+						<RotateCcw aria-hidden="true" size={20} strokeWidth={1.5} />
 						<span>Reopen Task</span>
 					</button>
 				</div>
@@ -530,7 +530,7 @@
 					/>
 					{#if titleError}
 						<p id="detail-title-error" class="field-error" role="alert">
-							<CircleAlert size={15} aria-hidden="true" />
+							<CircleAlert aria-hidden="true" size={20} strokeWidth={1.5} />
 							<span>{titleError}</span>
 						</p>
 					{/if}
@@ -560,7 +560,7 @@
 					</select>
 					{#if projectError}
 						<p id="detail-project-error" class="field-error" role="alert">
-							<CircleAlert size={15} aria-hidden="true" />
+							<CircleAlert aria-hidden="true" size={20} strokeWidth={1.5} />
 							<span>{projectError}</span>
 						</p>
 					{:else}
@@ -608,7 +608,7 @@
 					</div>
 					{#if scheduleError}
 						<p class="field-error" role="alert">
-							<CircleAlert size={15} aria-hidden="true" />
+							<CircleAlert aria-hidden="true" size={20} strokeWidth={1.5} />
 							<span>{scheduleError}</span>
 						</p>
 					{/if}
@@ -633,7 +633,7 @@
 					</div>
 					{#if priorityError}
 						<p class="field-error" role="alert">
-							<CircleAlert size={15} aria-hidden="true" />
+							<CircleAlert aria-hidden="true" size={20} strokeWidth={1.5} />
 							<span>{priorityError}</span>
 						</p>
 					{/if}
@@ -651,7 +651,7 @@
 								aria-pressed={noteMode === 'edit'}
 								onclick={() => (noteMode = 'edit')}
 							>
-								<Pencil size={14} aria-hidden="true" />
+								<Pencil aria-hidden="true" size={20} strokeWidth={1.5} />
 								<span>Edit</span>
 							</button>
 							<button
@@ -660,7 +660,7 @@
 								aria-pressed={noteMode === 'preview'}
 								onclick={() => (noteMode = 'preview')}
 							>
-								<Eye size={14} aria-hidden="true" />
+								<Eye aria-hidden="true" size={20} strokeWidth={1.5} />
 								<span>Preview</span>
 							</button>
 						</div>
@@ -687,7 +687,7 @@
 
 					{#if noteError}
 						<p class="field-error" role="alert">
-							<CircleAlert size={15} aria-hidden="true" />
+							<CircleAlert aria-hidden="true" size={20} strokeWidth={1.5} />
 							<span>{noteError}</span>
 						</p>
 					{/if}
@@ -713,7 +713,7 @@
 						disabled={busy}
 						onclick={() => void completeExisting()}
 					>
-						<Check size={16} aria-hidden="true" />
+						<Check aria-hidden="true" size={20} strokeWidth={1.5} />
 						<span>Complete Task</span>
 					</button>
 				</div>
@@ -721,7 +721,7 @@
 
 			{#if actionError}
 				<p class="field-error" role="alert">
-					<CircleAlert size={15} aria-hidden="true" />
+					<CircleAlert aria-hidden="true" size={20} strokeWidth={1.5} />
 					<span>{actionError}</span>
 				</p>
 			{/if}
@@ -764,14 +764,14 @@
 					disabled={busy}
 					onclick={askDelete}
 				>
-					<Trash2 size={16} aria-hidden="true" />
+					<Trash2 aria-hidden="true" size={20} strokeWidth={1.5} />
 					<span>Delete Task</span>
 				</button>
 			{/if}
 		</div>
 	{:else}
 		<div class="detail-empty">
-			<PanelRight size={22} aria-hidden="true" />
+			<PanelRight aria-hidden="true" size={20} strokeWidth={1.5} />
 			<h2 class="detail-title">Nothing selected</h2>
 			<p class="detail-copy">Select a Task to edit its title, Note, and complete it here.</p>
 		</div>

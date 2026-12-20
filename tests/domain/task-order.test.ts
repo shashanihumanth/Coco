@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { insertTaskRelative, moveTaskBy, moveTaskTo } from '#lib/domain/task-order';
+import {
+	TASK_ORDER_ERROR_MESSAGE,
+	insertTaskRelative,
+	moveTaskBy,
+	moveTaskTo,
+	validateTaskOrderIds
+} from '#lib/domain/task-order';
 
 describe('manual Task ordering helpers', () => {
 	it('moves a Task up and down one place, stopping at the ends', () => {
@@ -31,5 +37,25 @@ describe('manual Task ordering helpers', () => {
 		expect(insertTaskRelative(ids, 3, 2, 'after')).toEqual([1, 2, 3, 4]);
 		expect(insertTaskRelative(ids, 2, 2, 'before')).toEqual([1, 2, 3, 4]);
 		expect(insertTaskRelative(ids, 2, 99, 'after')).toEqual([1, 2, 3, 4]);
+	});
+
+	it('validates that a Task order is an exact permutation of the existing ids', () => {
+		expect(validateTaskOrderIds([3, 1, 2], [1, 2, 3])).toEqual({ ok: true });
+		expect(validateTaskOrderIds([1, 1], [1, 2])).toEqual({
+			ok: false,
+			message: TASK_ORDER_ERROR_MESSAGE
+		});
+		expect(validateTaskOrderIds([1], [1, 2])).toEqual({
+			ok: false,
+			message: TASK_ORDER_ERROR_MESSAGE
+		});
+		expect(validateTaskOrderIds([1, 2, 3], [1, 2])).toEqual({
+			ok: false,
+			message: TASK_ORDER_ERROR_MESSAGE
+		});
+		expect(validateTaskOrderIds([1, 3], [1, 2])).toEqual({
+			ok: false,
+			message: TASK_ORDER_ERROR_MESSAGE
+		});
 	});
 });

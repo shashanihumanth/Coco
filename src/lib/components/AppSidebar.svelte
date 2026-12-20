@@ -9,7 +9,7 @@
 		Inbox,
 		Keyboard,
 		Layers,
-		ListTodo,
+		ListChecks,
 		Lock,
 		Plus,
 		Search,
@@ -126,7 +126,7 @@
 			aria-label="Close navigation"
 			onclick={() => onClose?.()}
 		>
-			<X size={18} aria-hidden="true" />
+			<X aria-hidden="true" size={20} strokeWidth={1.5} />
 		</button>
 	</div>
 
@@ -140,7 +140,7 @@
 					aria-current={current === 'search' ? 'page' : undefined}
 					onclick={() => onClose?.()}
 				>
-					<Search size={18} aria-hidden="true" />
+					<Search aria-hidden="true" size={20} strokeWidth={1.5} />
 					<span>Search</span>
 					<kbd class="keycap nav-key" aria-hidden="true">/</kbd>
 				</a>
@@ -153,7 +153,7 @@
 					aria-current={current === 'inbox' ? 'page' : undefined}
 					onclick={() => onClose?.()}
 				>
-					<Inbox size={18} aria-hidden="true" />
+					<Inbox aria-hidden="true" size={20} strokeWidth={1.5} />
 					<span>Inbox</span>
 				</a>
 			</li>
@@ -165,7 +165,7 @@
 					aria-current={current === 'today' ? 'page' : undefined}
 					onclick={() => onClose?.()}
 				>
-					<CalendarDays size={18} aria-hidden="true" />
+					<CalendarDays aria-hidden="true" size={20} strokeWidth={1.5} />
 					<span>Today</span>
 				</a>
 			</li>
@@ -177,7 +177,7 @@
 					aria-current={current === 'upcoming' ? 'page' : undefined}
 					onclick={() => onClose?.()}
 				>
-					<CalendarRange size={18} aria-hidden="true" />
+					<CalendarRange aria-hidden="true" size={20} strokeWidth={1.5} />
 					<span>Upcoming</span>
 				</a>
 			</li>
@@ -189,7 +189,7 @@
 					aria-current={current === 'all-tasks' ? 'page' : undefined}
 					onclick={() => onClose?.()}
 				>
-					<ListTodo size={18} aria-hidden="true" />
+					<ListChecks aria-hidden="true" size={20} strokeWidth={1.5} />
 					<span>All Tasks</span>
 				</a>
 			</li>
@@ -201,7 +201,7 @@
 					aria-current={current === 'completed' ? 'page' : undefined}
 					onclick={() => onClose?.()}
 				>
-					<CircleCheck size={18} aria-hidden="true" />
+					<CircleCheck aria-hidden="true" size={20} strokeWidth={1.5} />
 					<span>Completed</span>
 				</a>
 			</li>
@@ -220,7 +220,7 @@
 				aria-controls="new-area-form"
 				onclick={openAreaForm}
 			>
-				<Plus size={15} aria-hidden="true" />
+				<Plus aria-hidden="true" size={20} strokeWidth={1.5} />
 			</button>
 		</div>
 
@@ -274,7 +274,7 @@
 							aria-current={current === 'area' && currentId === area.id ? 'page' : undefined}
 							onclick={() => onClose?.()}
 						>
-							<Layers size={15} aria-hidden="true" />
+							<Layers aria-hidden="true" size={20} strokeWidth={1.5} />
 							<span class="item-name">{area.name}</span>
 						</a>
 						{#if area.projects.length > 0}
@@ -317,7 +317,7 @@
 							aria-current={current === 'tag' && currentTagId === tag.id ? 'page' : undefined}
 							onclick={() => onClose?.()}
 						>
-							<TagIcon size={18} aria-hidden="true" />
+							<TagIcon aria-hidden="true" size={20} strokeWidth={1.5} />
 							<span>{tag.name}</span>
 						</a>
 					</li>
@@ -334,16 +334,16 @@
 			aria-current={current === 'settings' ? 'page' : undefined}
 			onclick={() => onClose?.()}
 		>
-			<Settings size={15} aria-hidden="true" />
+			<Settings aria-hidden="true" size={20} strokeWidth={1.5} />
 			<span>Settings</span>
 		</a>
 		<button type="button" class="shortcuts-button" onclick={() => onOpenShortcuts?.()}>
-			<Keyboard size={15} aria-hidden="true" />
+			<Keyboard aria-hidden="true" size={20} strokeWidth={1.5} />
 			<span>Keyboard shortcuts</span>
 			<kbd class="keycap nav-key" aria-hidden="true">?</kbd>
 		</button>
 		<div class="sidebar-footer">
-			<Lock size={14} aria-hidden="true" />
+			<Lock aria-hidden="true" size={20} strokeWidth={1.5} />
 			<span>Local only</span>
 			<span class="footer-sep" aria-hidden="true">·</span>
 			<span>127.0.0.1</span>

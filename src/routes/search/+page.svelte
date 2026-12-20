@@ -2,7 +2,7 @@
 	import { onMount, tick, untrack } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { Folder, Layers, Plus, Search as SearchIcon, X } from '@lucide/svelte';
+	import { Briefcase, Layers, Plus, Search as SearchIcon, X } from '@lucide/svelte';
 	import AppShell from '#lib/components/AppShell.svelte';
 	import CoconutMark from '#lib/components/CoconutMark.svelte';
 	import DetailsPanel from '#lib/components/DetailsPanel.svelte';
@@ -418,6 +418,7 @@
 <AppShell
 	current="search"
 	areas={data.sidebarAreas}
+	projects={data.paletteProjects}
 	tags={data.tags}
 	title="Search"
 	{countText}
@@ -433,7 +434,7 @@
 			aria-controls="quick-add"
 			onclick={openQuickAdd}
 		>
-			<Plus size={18} aria-hidden="true" />
+			<Plus aria-hidden="true" size={20} strokeWidth={1.5} />
 			<span class="new-task-label">New Task</span>
 			<kbd class="keycap new-task-key">n</kbd>
 		</button>
@@ -456,7 +457,7 @@
 		onsubmit={(event) => event.preventDefault()}
 	>
 		<span class="search-icon" aria-hidden="true">
-			<SearchIcon size={20} />
+			<SearchIcon size={20} strokeWidth={1.5} />
 		</span>
 		<label class="sr-only" for="search-input">Search</label>
 		<input
@@ -480,7 +481,7 @@
 				aria-label="Clear search input"
 				onclick={clearSearch}
 			>
-				<X size={18} aria-hidden="true" />
+				<X aria-hidden="true" size={20} strokeWidth={1.5} />
 			</button>
 		{/if}
 	</form>
@@ -620,7 +621,7 @@
 									aria-describedby={`search-project-meta-${project.id}`}
 								>
 									<span class="jump-main">
-										<Folder size={17} aria-hidden="true" />
+										<Briefcase aria-hidden="true" size={20} strokeWidth={1.5} />
 										<span class="jump-name">{project.name}</span>
 									</span>
 									<span class="jump-meta" id={`search-project-meta-${project.id}`}>
@@ -648,7 +649,7 @@
 									aria-label={area.name}
 								>
 									<span class="jump-main">
-										<Layers size={17} aria-hidden="true" />
+										<Layers aria-hidden="true" size={20} strokeWidth={1.5} />
 										<span class="jump-name">{area.name}</span>
 									</span>
 									<span class="jump-meta" aria-hidden="true">Area</span>
@@ -908,7 +909,7 @@
 		width: 100%;
 		max-width: 520px;
 		margin: auto;
-		padding: 36px 32px 28px;
+		padding: 32px 32px 28px;
 		background-color: var(--paper-raised);
 		border: 1px solid var(--rule);
 		border-radius: 12px;
@@ -1023,7 +1024,7 @@
 
 	@media (max-width: 480px) {
 		.empty-card {
-			padding: 28px 20px 22px;
+			padding: 24px 20px;
 		}
 
 		.empty-title {

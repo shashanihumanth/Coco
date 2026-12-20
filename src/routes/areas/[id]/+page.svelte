@@ -198,6 +198,7 @@
 	current="area"
 	currentId={data.area.id}
 	areas={data.sidebarAreas}
+	projects={data.paletteProjects}
 	tags={data.tags}
 	title={data.area.name}
 	{countText}
@@ -213,7 +214,7 @@
 			aria-controls="new-project-region"
 			onclick={openNewProject}
 		>
-			<Plus size={18} aria-hidden="true" />
+			<Plus aria-hidden="true" size={20} strokeWidth={1.5} />
 			<span class="new-project-label">New Project</span>
 		</button>
 	{/snippet}
@@ -227,7 +228,7 @@
 					class="ghost-button"
 					onclick={startRename}
 				>
-					<Pencil size={15} aria-hidden="true" />
+					<Pencil aria-hidden="true" size={20} strokeWidth={1.5} />
 					<span>Rename Area</span>
 				</button>
 				<button
@@ -236,7 +237,7 @@
 					class="delete-trigger"
 					onclick={askDeleteArea}
 				>
-					<Trash2 size={15} aria-hidden="true" />
+					<Trash2 aria-hidden="true" size={20} strokeWidth={1.5} />
 					<span>Delete Area</span>
 				</button>
 			</div>
@@ -265,7 +266,7 @@
 				/>
 				{#if areaRenameError}
 					<p id="area-rename-error" class="field-error" role="alert">
-						<CircleAlert size={15} aria-hidden="true" />
+						<CircleAlert aria-hidden="true" size={20} strokeWidth={1.5} />
 						<span>{areaRenameError}</span>
 					</p>
 				{/if}
@@ -310,7 +311,7 @@
 
 		{#if actionError}
 			<p class="field-error" role="alert">
-				<CircleAlert size={15} aria-hidden="true" />
+				<CircleAlert aria-hidden="true" size={20} strokeWidth={1.5} />
 				<span>{actionError}</span>
 			</p>
 		{/if}
@@ -342,7 +343,7 @@
 					/>
 					{#if projectError}
 						<p id="new-project-error" class="field-error" role="alert">
-							<CircleAlert size={15} aria-hidden="true" />
+							<CircleAlert aria-hidden="true" size={20} strokeWidth={1.5} />
 							<span>{projectError}</span>
 						</p>
 					{/if}

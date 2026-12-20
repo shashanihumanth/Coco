@@ -283,6 +283,7 @@
 <AppShell
 	current="settings"
 	areas={data.sidebarAreas}
+	projects={data.paletteProjects}
 	tags={data.tags}
 	title="Settings"
 	countText="Local"
@@ -311,7 +312,7 @@
 								onchange={() => setThemePreference(option.value)}
 							/>
 							<span class="theme-option-icon" aria-hidden="true">
-								<Icon size={18} />
+								<Icon size={20} strokeWidth={1.5} />
 							</span>
 							<span class="theme-option-text">
 								<span class="theme-option-top">
@@ -333,8 +334,9 @@
 			<section class="settings-section" aria-labelledby="data-heading">
 				<h2 id="data-heading" class="settings-heading">Data</h2>
 				<p class="settings-copy">
-					Coco saves a daily backup of your database on startup and keeps the last 7 copies. You can
-					also export all your data as a JSON file.
+					Coco saves a daily backup of your database on startup and keeps the last 7 daily copies.
+					Back up now creates an extra copy without replacing them. You can also export all your
+					data as a JSON file.
 				</p>
 				<dl class="data-details">
 					<div class="data-row">
@@ -361,7 +363,7 @@
 						disabled={backingUp}
 						onclick={() => void backUpNow()}
 					>
-						<DatabaseBackup size={18} aria-hidden="true" />
+						<DatabaseBackup aria-hidden="true" size={20} strokeWidth={1.5} />
 						<span>{backingUp ? 'Backing up…' : 'Back up now'}</span>
 					</button>
 					<button
@@ -371,7 +373,7 @@
 						disabled={exporting}
 						onclick={() => void exportJson()}
 					>
-						<Download size={18} aria-hidden="true" />
+						<Download aria-hidden="true" size={20} strokeWidth={1.5} />
 						<span>{exporting ? 'Exporting…' : 'Export JSON'}</span>
 					</button>
 				</div>
@@ -406,7 +408,7 @@
 								onchange={handleFileChange}
 							/>
 							<span class="file-button" class:has-file={selectedFileName !== null}>
-								<Upload size={18} aria-hidden="true" />
+								<Upload aria-hidden="true" size={20} strokeWidth={1.5} />
 								<span class="file-button-text">
 									{selectedFileName ?? 'Choose JSON file'}
 								</span>
@@ -425,7 +427,7 @@
 					</div>
 					{#if importError}
 						<p class="data-error import-error" role="alert">
-							<CircleAlert size={15} aria-hidden="true" />
+							<CircleAlert aria-hidden="true" size={20} strokeWidth={1.5} />
 							<span>{importError}</span>
 						</p>
 					{/if}
@@ -475,7 +477,7 @@
 					class="shortcuts-button"
 					onclick={() => void requestShortcutOverlay()}
 				>
-					<Keyboard size={18} aria-hidden="true" />
+					<Keyboard aria-hidden="true" size={20} strokeWidth={1.5} />
 					<span>Open keyboard shortcuts</span>
 					<kbd class="keycap" aria-hidden="true">?</kbd>
 				</button>

@@ -46,9 +46,20 @@ async function getStatus(): Promise<{ status: number; payload: EndpointPayload }
 	return { status: response.status, payload: await response.json() };
 }
 
-async function postBackup(): Promise<{ status: number; payload: EndpointPayload }> {
-	const response = await POST({} as Parameters<typeof POST>[0]);
+async function postRaw(body: string): Promise<{ status: number; payload: EndpointPayload }> {
+	const request = new Request('http://127.0.0.1/api/backups', {
+		method: 'POST',
+		headers: { 'content-type': 'application/json' },
+		body
+	});
+	const response = await POST({ request } as Parameters<typeof POST>[0]);
 	return { status: response.status, payload: await response.json() };
+}
+
+async function postBackup(
+	body: unknown = {}
+): Promise<{ status: number; payload: EndpointPayload }> {
+	return postRaw(typeof body === 'string' ? body : JSON.stringify(body));
 }
 
 describe('/api/backups', () => {
@@ -90,5 +101,24 @@ describe('/api/backups', () => {
 		const status = await getStatus();
 		expect(status.payload.status.status).toBe('failure');
 		expect(status.payload.status.folder).toBe(backupsFolderPath(dataDir));
+	});
+
+	it('rejects malformed bodies and unexpected fields without creating a backup', async () => {
+		const dataDir = process.env.COCO_DATA_DIR!;
+
+		for (const result of [
+			await postRaw('{not json'),
+			await postBackup([]),
+			await postBackup({ unexpected: true })
+		]) {
+			expect(result.status).toBe(400);
+			expect(result.payload.ok).toBe(false);
+			if (result.payload.ok) throw new Error('expected a validation error');
+			expect(result.payload.error.message.length).toBeGreaterThan(0);
+			expect(result.payload.status.status).toBe('never');
+		}
+		const folder = backupsFolderPath(dataDir);
+		const files = fs.existsSync(folder) ? fs.readdirSync(folder) : [];
+		expect(files.filter((name) => name.endsWith('.db'))).toEqual([]);
 	});
 });

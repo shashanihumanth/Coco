@@ -7,7 +7,7 @@
 	import type { ViewId } from '#lib/domain/last-view';
 	import { gotoPathForKey } from '#lib/domain/shortcuts';
 	import type { EffectiveTheme } from '#lib/domain/theme';
-	import type { SidebarAreaView } from '#lib/domain/view-types';
+	import type { PaletteProjectView, SidebarAreaView } from '#lib/domain/view-types';
 	import type { TagRecord } from '#lib/server/repositories/tags';
 	import {
 		beginGChord,
@@ -25,6 +25,7 @@
 		current: ViewId | 'area' | 'project' | 'tag' | 'search' | 'settings';
 		currentId?: number;
 		areas?: SidebarAreaView[];
+		projects?: PaletteProjectView[];
 		currentTagId?: number | null;
 		tags?: TagRecord[];
 		title: string;
@@ -39,6 +40,7 @@
 		current,
 		currentId,
 		areas = [],
+		projects = [],
 		currentTagId = null,
 		tags = [],
 		title,
@@ -240,7 +242,7 @@
 					aria-expanded={sidebarOpen}
 					onclick={() => (sidebarOpen = true)}
 				>
-					<Menu size={20} aria-hidden="true" />
+					<Menu aria-hidden="true" size={20} strokeWidth={1.5} />
 				</button>
 				<h1 class="view-title">{title}</h1>
 			</div>
@@ -253,7 +255,7 @@
 					aria-haspopup="dialog"
 					onclick={openPalette}
 				>
-					<SearchIcon size={18} aria-hidden="true" />
+					<SearchIcon aria-hidden="true" size={20} strokeWidth={1.5} />
 					<span class="command-label">Jump to…</span>
 					<kbd class="keycap command-key">Ctrl K</kbd>
 				</button>
@@ -273,6 +275,7 @@
 <CommandPalette
 	open={paletteOpen}
 	{areas}
+	{projects}
 	{tags}
 	{effectiveTheme}
 	onClose={closePalette}

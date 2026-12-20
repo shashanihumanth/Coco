@@ -206,6 +206,84 @@ const exportDocumentSchema = z.object({
 	checklistItems: z.array(checklistItemSchema, { error: 'Checklist items must be a list.' })
 });
 
+function invalidImport(message: string): never {
+	throw new DataImportError(`That file is not a valid Coco export: ${message}`);
+}
+
+function assertUniqueIds<T extends { id: number }>(kind: string, items: readonly T[]): void {
+	const seen = new Set<number>();
+	for (const item of items) {
+		if (seen.has(item.id)) invalidImport(`Duplicate ${kind} id ${item.id}.`);
+		seen.add(item.id);
+	}
+}
+
+function assertExportIntegrity(document: ExportDocument): void {
+	assertUniqueIds('Area', document.areas);
+	assertUniqueIds('Project', document.projects);
+	assertUniqueIds('Task', document.tasks);
+	assertUniqueIds('Tag', document.tags);
+	assertUniqueIds('Checklist item', document.checklistItems);
+
+	const areaNameKeys = new Set<string>();
+	for (const area of document.areas) {
+		const key = nameKey(area.name);
+		if (areaNameKeys.has(key)) invalidImport(`Duplicate Area name "${area.name}".`);
+		areaNameKeys.add(key);
+	}
+
+	const tagNameKeys = new Set<string>();
+	for (const tag of document.tags) {
+		const key = tagNameKey(tag.name);
+		if (tagNameKeys.has(key)) invalidImport(`Duplicate Tag name "${tag.name}".`);
+		tagNameKeys.add(key);
+	}
+
+	const projectNameKeys = new Set<string>();
+	for (const project of document.projects) {
+		const key = `${project.areaId}\u0000${nameKey(project.name)}`;
+		if (projectNameKeys.has(key)) {
+			invalidImport(`Duplicate Project name "${project.name}" in Area ${project.areaId}.`);
+		}
+		projectNameKeys.add(key);
+	}
+
+	const areaIds = new Set(document.areas.map((area) => area.id));
+	const projectIds = new Set(document.projects.map((project) => project.id));
+	const taskIds = new Set(document.tasks.map((task) => task.id));
+	const tagIds = new Set(document.tags.map((tag) => tag.id));
+
+	for (const project of document.projects) {
+		if (!areaIds.has(project.areaId)) {
+			invalidImport(`Project ${project.id} refers to missing Area ${project.areaId}.`);
+		}
+	}
+	for (const task of document.tasks) {
+		if (task.projectId !== null && !projectIds.has(task.projectId)) {
+			invalidImport(`Task ${task.id} refers to missing Project ${task.projectId}.`);
+		}
+	}
+	const taskTagKeys = new Set<string>();
+	for (const link of document.taskTags) {
+		const key = `${link.taskId}\u0000${link.tagId}`;
+		if (taskTagKeys.has(key)) {
+			invalidImport(`Duplicate Task-Tag link for Task ${link.taskId} and Tag ${link.tagId}.`);
+		}
+		taskTagKeys.add(key);
+		if (!taskIds.has(link.taskId)) {
+			invalidImport(`Task-Tag link refers to missing Task ${link.taskId}.`);
+		}
+		if (!tagIds.has(link.tagId)) {
+			invalidImport(`Task-Tag link refers to missing Tag ${link.tagId}.`);
+		}
+	}
+	for (const item of document.checklistItems) {
+		if (!taskIds.has(item.taskId)) {
+			invalidImport(`Checklist item ${item.id} refers to missing Task ${item.taskId}.`);
+		}
+	}
+}
+
 function parseExportDocument(text: string): ExportDocument {
 	let raw: unknown;
 	try {
@@ -243,6 +321,7 @@ function parseExportDocument(text: string): ExportDocument {
 			`That file is not a valid Coco export${where}: ${issue?.message ?? 'check its fields'}.`
 		);
 	}
+	assertExportIntegrity(parsed.data);
 	return parsed.data;
 }
 

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { isViewId, lastViewLaunchPath, viewIdForPath, viewPath } from '#lib/domain/last-view';
+import {
+	isSafeInternalPath,
+	isViewId,
+	lastViewLaunchPath,
+	rememberablePath,
+	viewIdForPath,
+	viewPath
+} from '#lib/domain/last-view';
 
 describe('last-viewed view rules', () => {
 	it('maps each view to its path and back', () => {
@@ -25,6 +32,55 @@ describe('last-viewed view rules', () => {
 		expect(lastViewLaunchPath('inbox')).toBeNull();
 		expect(lastViewLaunchPath(null)).toBeNull();
 		expect(lastViewLaunchPath('removed-view')).toBeNull();
+	});
+
+	it('remembers and restores every app page through a safe internal path', () => {
+		for (const pathname of [
+			'/',
+			'/today',
+			'/upcoming',
+			'/all-tasks',
+			'/completed',
+			'/search',
+			'/settings',
+			'/areas/4',
+			'/projects/12',
+			'/tags/7'
+		]) {
+			expect(rememberablePath(pathname)).toBe(pathname);
+		}
+		expect(rememberablePath('/today/')).toBe('/today');
+		expect(rememberablePath('/tags/7/')).toBe('/tags/7');
+		expect(rememberablePath('/unknown')).toBeNull();
+		expect(rememberablePath('/tags/not-a-number')).toBeNull();
+		expect(rememberablePath('/tags/0')).toBeNull();
+		expect(rememberablePath('//evil.example')).toBeNull();
+		expect(rememberablePath('https://evil.example/today')).toBeNull();
+
+		expect(lastViewLaunchPath('/search')).toBe('/search');
+		expect(lastViewLaunchPath('/settings')).toBe('/settings');
+		expect(lastViewLaunchPath('/areas/4')).toBe('/areas/4');
+		expect(lastViewLaunchPath('/projects/12')).toBe('/projects/12');
+		expect(lastViewLaunchPath('/tags/7')).toBe('/tags/7');
+		expect(lastViewLaunchPath('/')).toBeNull();
+		expect(lastViewLaunchPath('/unknown')).toBeNull();
+		expect(lastViewLaunchPath('/tags/not-a-number')).toBeNull();
+		expect(lastViewLaunchPath('//evil.example')).toBeNull();
+		expect(lastViewLaunchPath('https://evil.example/today')).toBeNull();
+		expect(lastViewLaunchPath('/\\evil.example')).toBeNull();
+	});
+
+	it('validates stored locations as safe same-site paths', () => {
+		expect(isSafeInternalPath('/today')).toBe(true);
+		expect(isSafeInternalPath('/tags/7')).toBe(true);
+		expect(isSafeInternalPath('/')).toBe(true);
+		expect(isSafeInternalPath('today')).toBe(false);
+		expect(isSafeInternalPath('//evil.example')).toBe(false);
+		expect(isSafeInternalPath('https://evil.example')).toBe(false);
+		expect(isSafeInternalPath('/\\evil.example')).toBe(false);
+		expect(isSafeInternalPath('/../secret')).toBe(false);
+		expect(isSafeInternalPath('/search?q=secret')).toBe(false);
+		expect(isSafeInternalPath(null)).toBe(false);
 	});
 
 	it('recognizes only known view ids', () => {

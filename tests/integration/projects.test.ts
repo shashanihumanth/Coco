@@ -21,6 +21,7 @@ import {
 	getProjectDeleteCounts,
 	listAreaProjects,
 	listCompletedProjects,
+	listPaletteProjects,
 	listSidebarAreas,
 	reopenProject,
 	updateProject
@@ -254,6 +255,17 @@ describe('Projects repository', () => {
 		expect(sidebar.map((area) => area.name)).toEqual(['alpha', 'Beta']);
 		expect(sidebar[1].projects.map((project) => project.name)).toEqual(['alpha project', 'Zulu']);
 		expect(sidebar[0].projects.map((project) => project.name)).toEqual(['Only']);
+
+		const paletteProjects = listPaletteProjects(db);
+		expect(paletteProjects.map((project) => project.name)).toEqual([
+			'Only',
+			'alpha project',
+			'Finished',
+			'Zulu'
+		]);
+		expect(
+			paletteProjects.find((project) => project.name === 'Finished')?.completedAt
+		).not.toBeNull();
 	});
 
 	it('lists completed Projects newest completion first with their Area name', () => {

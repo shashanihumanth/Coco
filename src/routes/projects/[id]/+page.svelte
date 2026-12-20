@@ -408,6 +408,7 @@
 	current="project"
 	currentId={data.project.id}
 	areas={data.sidebarAreas}
+	projects={data.paletteProjects}
 	tags={data.tags}
 	title={data.project.name}
 	countText={`${data.openTasks.length} open`}
@@ -423,7 +424,7 @@
 			aria-controls="quick-add"
 			onclick={openQuickAdd}
 		>
-			<Plus size={18} aria-hidden="true" />
+			<Plus aria-hidden="true" size={20} strokeWidth={1.5} />
 			<span class="new-task-label">New Task</span>
 			<kbd class="keycap new-task-key">n</kbd>
 		</button>
@@ -442,12 +443,12 @@
 	<div class="page-column">
 		<div class="project-topline">
 			<a href={resolve('/areas/[id]', { id: String(data.area.id) })} class="area-link">
-				<Layers size={14} aria-hidden="true" />
+				<Layers aria-hidden="true" size={20} strokeWidth={1.5} />
 				<span>{data.area.name}</span>
 			</a>
 			<div class="project-actions">
 				<button bind:this={editButton} type="button" class="ghost-button" onclick={startEditing}>
-					<Pencil size={15} aria-hidden="true" />
+					<Pencil aria-hidden="true" size={20} strokeWidth={1.5} />
 					<span>Edit Project</span>
 				</button>
 				{#if data.project.completedAt}
@@ -457,7 +458,7 @@
 						disabled={busy}
 						onclick={() => void reopenProjectNow()}
 					>
-						<RotateCcw size={16} aria-hidden="true" />
+						<RotateCcw aria-hidden="true" size={20} strokeWidth={1.5} />
 						<span>Reopen Project</span>
 					</button>
 				{:else}
@@ -468,7 +469,7 @@
 						disabled={busy}
 						onclick={askCompleteProject}
 					>
-						<Check size={16} aria-hidden="true" />
+						<Check aria-hidden="true" size={20} strokeWidth={1.5} />
 						<span>Complete Project</span>
 					</button>
 				{/if}
@@ -479,7 +480,7 @@
 					disabled={busy}
 					onclick={askDeleteProject}
 				>
-					<Trash2 size={15} aria-hidden="true" />
+					<Trash2 aria-hidden="true" size={20} strokeWidth={1.5} />
 					<span>Delete Project</span>
 				</button>
 			</div>
@@ -487,7 +488,7 @@
 
 		{#if data.project.completedAt}
 			<p class="completed-banner">
-				<Check size={14} aria-hidden="true" />
+				<Check aria-hidden="true" size={20} strokeWidth={1.5} />
 				<span>Completed {formatCompletedAt(data.project.completedAt)}</span>
 			</p>
 		{/if}
@@ -554,7 +555,7 @@
 
 		{#if actionError}
 			<p class="field-error" role="alert">
-				<CircleAlert size={15} aria-hidden="true" />
+				<CircleAlert aria-hidden="true" size={20} strokeWidth={1.5} />
 				<span>{actionError}</span>
 			</p>
 		{/if}
@@ -586,7 +587,7 @@
 					/>
 					{#if fieldErrors.name}
 						<p id="project-name-error" class="field-error" role="alert">
-							<CircleAlert size={15} aria-hidden="true" />
+							<CircleAlert aria-hidden="true" size={20} strokeWidth={1.5} />
 							<span>{fieldErrors.name}</span>
 						</p>
 					{/if}
@@ -607,7 +608,7 @@
 					</select>
 					{#if fieldErrors.areaId}
 						<p id="project-area-error" class="field-error" role="alert">
-							<CircleAlert size={15} aria-hidden="true" />
+							<CircleAlert aria-hidden="true" size={20} strokeWidth={1.5} />
 							<span>{fieldErrors.areaId}</span>
 						</p>
 					{/if}
@@ -623,7 +624,7 @@
 								aria-pressed={editNoteMode === 'edit'}
 								onclick={() => (editNoteMode = 'edit')}
 							>
-								<Pencil size={14} aria-hidden="true" />
+								<Pencil aria-hidden="true" size={20} strokeWidth={1.5} />
 								<span>Edit</span>
 							</button>
 							<button
@@ -632,7 +633,7 @@
 								aria-pressed={editNoteMode === 'preview'}
 								onclick={() => (editNoteMode = 'preview')}
 							>
-								<Eye size={14} aria-hidden="true" />
+								<Eye aria-hidden="true" size={20} strokeWidth={1.5} />
 								<span>Preview</span>
 							</button>
 						</div>
@@ -657,7 +658,7 @@
 					{/if}
 					{#if fieldErrors.notes}
 						<p class="field-error" role="alert">
-							<CircleAlert size={15} aria-hidden="true" />
+							<CircleAlert aria-hidden="true" size={20} strokeWidth={1.5} />
 							<span>{fieldErrors.notes}</span>
 						</p>
 					{/if}
@@ -665,7 +666,7 @@
 
 				{#if editError}
 					<p class="field-error" role="alert">
-						<CircleAlert size={15} aria-hidden="true" />
+						<CircleAlert aria-hidden="true" size={20} strokeWidth={1.5} />
 						<span>{editError}</span>
 					</p>
 				{/if}
@@ -735,7 +736,9 @@
 		{#if data.completedTasks.length > 0}
 			<details class="completed-section">
 				<summary class="completed-summary">
-					<span class="chevron"><ChevronRight size={16} aria-hidden="true" /></span>
+					<span class="chevron">
+						<ChevronRight aria-hidden="true" size={20} strokeWidth={1.5} />
+					</span>
 					<span>Completed</span>
 					<span class="completed-count">{data.completedTasks.length}</span>
 				</summary>

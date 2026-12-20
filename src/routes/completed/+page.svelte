@@ -37,6 +37,7 @@
 <AppShell
 	current="completed"
 	areas={data.sidebarAreas}
+	projects={data.paletteProjects}
 	tags={data.tags}
 	title="Completed"
 	countText={`${data.completed.length} completed`}
@@ -84,7 +85,9 @@
 		{#if data.completedProjects.length > 0}
 			<details class="completed-projects">
 				<summary class="completed-projects-summary">
-					<span class="chevron"><ChevronRight size={16} aria-hidden="true" /></span>
+					<span class="chevron">
+						<ChevronRight aria-hidden="true" size={20} strokeWidth={1.5} />
+					</span>
 					<span>Completed Projects</span>
 					<span class="completed-projects-count">{data.completedProjects.length}</span>
 				</summary>

@@ -379,6 +379,12 @@ test('last-viewed view is restored on launch, with first launch falling back to 
 	await page.reload();
 	await expect(page).toHaveURL(/\/upcoming$/);
 
+	await page.getByRole('link', { name: 'Search', exact: true }).click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Search' })).toBeVisible();
+	await page.goto('/');
+	await expect(page).toHaveURL(/\/search$/);
+	await expect(page.getByRole('heading', { level: 1, name: 'Search' })).toBeVisible();
+
 	await page.getByRole('link', { name: 'Inbox' }).click();
 	await expect(page).toHaveURL(/\/$/);
 	await expect(page.getByRole('heading', { level: 1, name: 'Inbox' })).toBeVisible();

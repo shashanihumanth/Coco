@@ -61,7 +61,7 @@
 					aria-label="Close keyboard shortcuts"
 					onclick={() => onClose(true)}
 				>
-					<X size={18} aria-hidden="true" />
+					<X aria-hidden="true" size={20} strokeWidth={1.5} />
 				</button>
 			</header>
 

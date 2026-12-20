@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+	mergeTagNames,
+	normalizeTagNames,
 	extractInlineTags,
+	resolveTaskTagNames,
 	sortTagCompletedTasks,
 	sortTagOpenTasks,
 	tagNameKey,
@@ -54,6 +57,26 @@ describe('Tag name normalization', () => {
 		expect(tagNameKey('  Work  ')).toBe('work');
 		expect(tagNameKey('WORK')).toBe('work');
 		expect(tagNameKey('#Work')).toBe('work');
+	});
+
+	it('normalizes explicit names and merges them with inline names without duplicates', () => {
+		expect(normalizeTagNames([' Work ', '#Client'])).toEqual({
+			ok: true,
+			names: ['Work', 'Client']
+		});
+		expect(normalizeTagNames(['Work', '  '])).toEqual({
+			ok: false,
+			message: 'Give the Tag a name before adding it.'
+		});
+		expect(mergeTagNames(['Work', 'Client'], ['work', 'Urgent', 'CLIENT'])).toEqual([
+			'Work',
+			'Client',
+			'Urgent'
+		]);
+		expect(resolveTaskTagNames([' Client '], ['#Client', 'Urgent'])).toEqual({
+			ok: true,
+			names: ['Client', 'Urgent']
+		});
 	});
 });
 

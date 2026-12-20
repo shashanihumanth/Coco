@@ -326,6 +326,134 @@ describe('JSON export and import', () => {
 		});
 	});
 
+	it('rejects duplicate ids, duplicate names, duplicate links, and dangling references without touching data', () => {
+		const source = freshDatabase();
+		seedFullDataset(source.db);
+		const document = exportData(source.db, { now: at('2026-12-20T12:00:00.000Z') });
+		const target = freshDatabase();
+		createArea(target.db, { name: 'Keep me' });
+
+		const cases: Array<{ label: string; mutate: (doc: typeof document) => void; message: RegExp }> =
+			[
+				{
+					label: 'duplicate Area id',
+					mutate: (doc) => {
+						doc.areas.push({ ...doc.areas[0], name: 'Another Area' });
+					},
+					message: /Duplicate Area id 1/
+				},
+				{
+					label: 'duplicate Project id',
+					mutate: (doc) => {
+						doc.projects.push({ ...doc.projects[0], name: 'Another Project' });
+					},
+					message: /Duplicate Project id 1/
+				},
+				{
+					label: 'duplicate Task id',
+					mutate: (doc) => {
+						doc.tasks.push({ ...doc.tasks[0], title: 'Another Task' });
+					},
+					message: /Duplicate Task id 1/
+				},
+				{
+					label: 'duplicate Tag id',
+					mutate: (doc) => {
+						doc.tags.push({ ...doc.tags[0], name: 'Another Tag' });
+					},
+					message: /Duplicate Tag id 1/
+				},
+				{
+					label: 'duplicate checklist item id',
+					mutate: (doc) => {
+						doc.checklistItems.push({ ...doc.checklistItems[0], text: 'Another item' });
+					},
+					message: /Duplicate Checklist item id 1/
+				},
+				{
+					label: 'duplicate Area name differing by case',
+					mutate: (doc) => {
+						doc.areas.push({ id: 99, name: 'work', createdAt: '2026-11-09T09:00:00.000Z' });
+					},
+					message: /Duplicate Area name "work"/
+				},
+				{
+					label: 'duplicate Tag name differing by case',
+					mutate: (doc) => {
+						doc.tags.push({ id: 99, name: 'CLIENT' });
+					},
+					message: /Duplicate Tag name "CLIENT"/
+				},
+				{
+					label: 'duplicate Project name within one Area',
+					mutate: (doc) => {
+						doc.projects.push({
+							id: 99,
+							areaId: doc.projects[0].areaId,
+							name: 'LAUNCH',
+							notes: '',
+							completedAt: null,
+							createdAt: '2026-11-09T09:00:00.000Z'
+						});
+					},
+					message: /Duplicate Project name "LAUNCH" in Area 1/
+				},
+				{
+					label: 'duplicate Task-Tag link',
+					mutate: (doc) => {
+						doc.taskTags.push({ ...doc.taskTags[0] });
+					},
+					message: /Duplicate Task-Tag link for Task 1 and Tag 1/
+				},
+				{
+					label: 'dangling Project areaId',
+					mutate: (doc) => {
+						doc.projects[0].areaId = 999;
+					},
+					message: /Project 1 refers to missing Area 999/
+				},
+				{
+					label: 'dangling Task projectId',
+					mutate: (doc) => {
+						doc.tasks[0].projectId = 999;
+					},
+					message: /Task 1 refers to missing Project 999/
+				},
+				{
+					label: 'dangling Task-Tag task reference',
+					mutate: (doc) => {
+						doc.taskTags.push({ taskId: 999, tagId: doc.tags[0].id });
+					},
+					message: /Task-Tag link refers to missing Task 999/
+				},
+				{
+					label: 'dangling Task-Tag tag reference',
+					mutate: (doc) => {
+						doc.taskTags.push({ taskId: doc.tasks[0].id, tagId: 999 });
+					},
+					message: /Task-Tag link refers to missing Tag 999/
+				},
+				{
+					label: 'dangling checklist task reference',
+					mutate: (doc) => {
+						doc.checklistItems[0].taskId = 999;
+					},
+					message: /Checklist item 1 refers to missing Task 999/
+				}
+			];
+
+		for (const { label, mutate, message } of cases) {
+			const bad = structuredClone(document);
+			mutate(bad);
+			const text = JSON.stringify(bad);
+			expect(() => validateImport(text), label).toThrowError(DataImportError);
+			expect(() => validateImport(text), label).toThrowError(message);
+			expect(() => importData(target.db, text), label).toThrowError(DataImportError);
+			expect(() => importData(target.db, text), label).toThrowError(message);
+		}
+		expect(listAreas(target.db).map((area) => area.name)).toEqual(['Keep me']);
+	});
+
 	it('rolls back a failed import transaction and leaves existing data untouched', () => {
 		const source = freshDatabase();
 		seedFullDataset(source.db);

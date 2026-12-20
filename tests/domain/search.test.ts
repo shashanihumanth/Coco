@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { escapeLikeWildcards, searchLikePattern } from '#lib/domain/search';
+import {
+	escapeLikeWildcards,
+	foldSearchText,
+	foldedSearchLikePattern,
+	searchLikePattern
+} from '#lib/domain/search';
 
 describe('search query helpers', () => {
 	it('escapes SQL LIKE wildcards and the escape character itself', () => {
@@ -12,5 +17,13 @@ describe('search query helpers', () => {
 		expect(searchLikePattern('%')).toBe('%\\%%');
 		expect(searchLikePattern('')).toBeNull();
 		expect(searchLikePattern('   ')).toBeNull();
+	});
+
+	it('folds Unicode case and escapes wildcards for folded matching', () => {
+		expect(foldSearchText('  CAFÉ  ')).toBe('  café  ');
+		expect(foldSearchText('Éclair')).toBe('éclair');
+		expect(foldedSearchLikePattern('  CAFÉ  ')).toBe('%café%');
+		expect(foldedSearchLikePattern('50%_off\\path')).toBe('%50\\%\\_off\\\\path%');
+		expect(foldedSearchLikePattern('   ')).toBeNull();
 	});
 });

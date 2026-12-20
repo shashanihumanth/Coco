@@ -80,7 +80,7 @@
 			ondragend={() => onDragEnd()}
 			onkeydown={handleReorderKeydown}
 		>
-			<GripVertical size={16} aria-hidden="true" />
+			<GripVertical aria-hidden="true" size={20} strokeWidth={1.5} />
 		</button>
 	{/if}
 	<button

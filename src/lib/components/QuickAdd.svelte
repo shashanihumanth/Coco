@@ -74,7 +74,7 @@
 	{#if parsedDueDate}
 		<div class="quick-add-chips" aria-label="Parsed due date">
 			<span class="due-chip">
-				<CalendarDays size={14} aria-hidden="true" />
+				<CalendarDays aria-hidden="true" size={20} strokeWidth={1.5} />
 				<span class="due-chip-label">{dueLabel}</span>
 				<button
 					type="button"
@@ -82,7 +82,7 @@
 					aria-label="Remove due date"
 					onclick={onRemoveParsedDue}
 				>
-					<X size={14} aria-hidden="true" />
+					<X aria-hidden="true" size={20} strokeWidth={1.5} />
 				</button>
 			</span>
 		</div>
@@ -90,7 +90,7 @@
 
 	{#if error}
 		<p class="quick-add-error" id="quick-add-error" role="alert">
-			<CircleAlert size={16} aria-hidden="true" />
+			<CircleAlert aria-hidden="true" size={20} strokeWidth={1.5} />
 			<span>{error}</span>
 		</p>
 	{:else}

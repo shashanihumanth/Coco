@@ -8,7 +8,7 @@
 	import { parseQuickAddInput } from '#lib/domain/quick-add';
 	import { extractInlineTags } from '#lib/domain/tags';
 	import { validateTaskTitle } from '#lib/domain/task-title';
-	import type { SidebarAreaView } from '#lib/domain/view-types';
+	import type { PaletteProjectView, SidebarAreaView } from '#lib/domain/view-types';
 	import type { TagRecord } from '#lib/server/repositories/tags';
 	import type { ChecklistItemRecord } from '#lib/server/repositories/tasks';
 	import { consumePendingNewTask, registerNewTaskHandler } from '#lib/shortcuts-runtime';
@@ -57,6 +57,7 @@
 		quickAddDueDate?: string | null;
 		quickAddDefaultLabel?: string | null;
 		areas?: SidebarAreaView[];
+		projects?: PaletteProjectView[];
 		contextTagName?: string | null;
 	}
 
@@ -75,6 +76,7 @@
 		quickAddDueDate = null,
 		quickAddDefaultLabel = null,
 		areas = [],
+		projects = [],
 		contextTagName = null
 	}: Props = $props();
 
@@ -248,6 +250,7 @@
 <AppShell
 	{current}
 	{areas}
+	{projects}
 	{currentTagId}
 	{tags}
 	{title}
@@ -264,7 +267,7 @@
 			aria-controls="quick-add"
 			onclick={openQuickAdd}
 		>
-			<Plus size={18} aria-hidden="true" />
+			<Plus aria-hidden="true" size={20} strokeWidth={1.5} />
 			<span class="new-task-label">New Task</span>
 			<kbd class="keycap new-task-key">n</kbd>
 		</button>
@@ -316,7 +319,7 @@
 			<details class="completed-section">
 				<summary class="tag-page-summary">
 					<span class="summary-chevron" aria-hidden="true">
-						<ChevronRight size={16} />
+						<ChevronRight size={20} strokeWidth={1.5} />
 					</span>
 					<span>Completed ({completedTasks.length})</span>
 				</summary>

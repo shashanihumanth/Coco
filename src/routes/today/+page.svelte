@@ -10,6 +10,7 @@
 	title="Today"
 	tasks={data.tasks}
 	areas={data.sidebarAreas}
+	projects={data.paletteProjects}
 	tags={data.tags}
 	listAriaLabel="Today Tasks"
 	emptyTitle="Nothing due today."

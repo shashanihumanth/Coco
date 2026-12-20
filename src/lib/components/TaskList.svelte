@@ -184,7 +184,7 @@
 
 {#if errorMessage}
 	<p class="reorder-error" role="alert">
-		<CircleAlert size={15} aria-hidden="true" />
+		<CircleAlert aria-hidden="true" size={20} strokeWidth={1.5} />
 		<span>{errorMessage}</span>
 	</p>
 {/if}
