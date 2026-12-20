@@ -13,3 +13,22 @@ export const createTaskSchema = z.object({
 		.transform((value) => normalizeTaskTitle(value))
 		.refine((title) => title.length > 0, { message: EMPTY_TASK_TITLE_MESSAGE })
 });
+
+/**
+ * Request shape for editing an open Task's title or Note.
+ *
+ * Titles are trimmed and must not be empty once trimmed. At least one field
+ * must be present so an empty request is rejected rather than ignored.
+ */
+export const updateTaskSchema = z
+	.object({
+		title: z
+			.string({ error: 'A Task title is required.' })
+			.transform((value) => normalizeTaskTitle(value))
+			.refine((title) => title.length > 0, { message: EMPTY_TASK_TITLE_MESSAGE })
+			.optional(),
+		notes: z.string({ error: 'A Note must be text.' }).optional()
+	})
+	.refine((value) => value.title !== undefined || value.notes !== undefined, {
+		message: 'Send a title or a Note to update.'
+	});

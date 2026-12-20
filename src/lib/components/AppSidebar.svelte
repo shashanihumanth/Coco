@@ -12,7 +12,15 @@
 	} from '@lucide/svelte';
 	import CoconutMark from './CoconutMark.svelte';
 
-	let { open = false, onClose }: { open?: boolean; onClose?: () => void } = $props();
+	let {
+		open = false,
+		onClose,
+		current = 'inbox'
+	}: {
+		open?: boolean;
+		onClose?: () => void;
+		current?: 'inbox' | 'completed';
+	} = $props();
 </script>
 
 <aside id="app-sidebar" class="sidebar" class:is-open={open} aria-label="Sidebar">
@@ -43,8 +51,9 @@
 			<li>
 				<a
 					href={resolve('/')}
-					class="nav-item is-active"
-					aria-current="page"
+					class="nav-item"
+					class:is-active={current === 'inbox'}
+					aria-current={current === 'inbox' ? 'page' : undefined}
 					onclick={() => onClose?.()}
 				>
 					<Inbox size={18} aria-hidden="true" />
@@ -70,10 +79,16 @@
 				</span>
 			</li>
 			<li>
-				<span class="nav-item is-disabled" aria-disabled="true">
+				<a
+					href={resolve('/completed')}
+					class="nav-item"
+					class:is-active={current === 'completed'}
+					aria-current={current === 'completed' ? 'page' : undefined}
+					onclick={() => onClose?.()}
+				>
 					<CircleCheck size={18} aria-hidden="true" />
 					<span>Completed</span>
-				</span>
+				</a>
 			</li>
 		</ul>
 	</nav>
