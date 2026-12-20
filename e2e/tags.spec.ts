@@ -153,8 +153,9 @@ test('inline #tag tokens in quick-add create Tags, strip them from the title, an
 	await expect(titleInput(page)).toHaveValue('');
 
 	// Case and duplicate variants reuse the existing Tag and keep first-entered casing.
-	await capture(page, 'Review notes #HOME #work');
+	await capture(page, 'Review notes tomorrow #HOME #work');
 	await expect(row(page, 'Review notes')).toBeVisible();
+	await expect(row(page, 'Review notes')).toContainText('Tomorrow');
 	await titleInput(page).press('Escape');
 
 	await expect(tagLinks(page)).toHaveText(['home', 'Work']);

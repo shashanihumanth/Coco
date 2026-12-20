@@ -11,7 +11,7 @@ import {
 } from '#lib/domain/due-date';
 import { isPriority, type Priority } from '#lib/domain/priority';
 import {
-	parseQuickAddInput,
+	extractInlineTags,
 	sortTagCompletedTasks,
 	sortTagOpenTasks,
 	tagNameKey,
@@ -261,7 +261,7 @@ function validateSchedulingFields(input: {
  * Inbox's manual order, so a capture never reorders what is already there.
  */
 export function createInboxTask(db: CocoDatabase, input: CreateInboxTaskInput): CapturedTask {
-	const parsed = parseQuickAddInput(input.title);
+	const parsed = extractInlineTags(input.title);
 	const titleValidation = validateTaskTitle(parsed.title);
 	if (!titleValidation.ok) {
 		throw new TaskValidationError(titleValidation.message);

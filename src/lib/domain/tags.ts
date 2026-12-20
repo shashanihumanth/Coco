@@ -49,7 +49,7 @@ export interface QuickAddParsed {
  * a non-empty body without `#`. Tokens are stripped from the title, and
  * duplicates within the same capture keep the first-entered casing.
  */
-export function parseQuickAddInput(rawTitle: string): QuickAddParsed {
+export function extractInlineTags(rawTitle: string): QuickAddParsed {
 	const words = rawTitle.trim().split(/\s+/).filter(Boolean);
 	const kept: string[] = [];
 	const tags: string[] = [];

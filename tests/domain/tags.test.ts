@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-	parseQuickAddInput,
+	extractInlineTags,
 	sortTagCompletedTasks,
 	sortTagOpenTasks,
 	tagNameKey,
@@ -9,31 +9,31 @@ import {
 
 describe('quick-add inline #tag tokens', () => {
 	it('extracts inline tags from the title, trims whitespace, and strips the tokens', () => {
-		expect(parseQuickAddInput('  Draft the brief #work #ClientA  ')).toEqual({
+		expect(extractInlineTags('  Draft the brief #work #ClientA  ')).toEqual({
 			title: 'Draft the brief',
 			tags: ['work', 'ClientA']
 		});
-		expect(parseQuickAddInput('#home Call the plumber')).toEqual({
+		expect(extractInlineTags('#home Call the plumber')).toEqual({
 			title: 'Call the plumber',
 			tags: ['home']
 		});
-		expect(parseQuickAddInput('Ship the release#notatag today')).toEqual({
+		expect(extractInlineTags('Ship the release#notatag today')).toEqual({
 			title: 'Ship the release#notatag today',
 			tags: []
 		});
-		expect(parseQuickAddInput('Keep ##double and # a lone hash')).toEqual({
+		expect(extractInlineTags('Keep ##double and # a lone hash')).toEqual({
 			title: 'Keep ##double and # a lone hash',
 			tags: []
 		});
 	});
 
 	it('deduplicates tags case-insensitively and keeps the first-entered casing', () => {
-		expect(parseQuickAddInput('Plan #Work session and #work review #WORK').tags).toEqual(['Work']);
-		expect(parseQuickAddInput('Plan #work session and #Work review').tags).toEqual(['work']);
+		expect(extractInlineTags('Plan #Work session and #work review #WORK').tags).toEqual(['Work']);
+		expect(extractInlineTags('Plan #work session and #Work review').tags).toEqual(['work']);
 	});
 
 	it('returns an empty title when a capture contains only tags', () => {
-		expect(parseQuickAddInput('#work #home')).toEqual({ title: '', tags: ['work', 'home'] });
+		expect(extractInlineTags('#work #home')).toEqual({ title: '', tags: ['work', 'home'] });
 	});
 });
 

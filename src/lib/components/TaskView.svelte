@@ -4,7 +4,8 @@
 	import { ChevronRight, Plus } from '@lucide/svelte';
 	import { formatCompletedAt } from '#lib/domain/format-date';
 	import type { Priority } from '#lib/domain/priority';
-	import { parseQuickAddInput } from '#lib/domain/tags';
+	import { parseQuickAddInput } from '#lib/domain/quick-add';
+	import { extractInlineTags } from '#lib/domain/tags';
 	import { validateTaskTitle } from '#lib/domain/task-title';
 	import type { TagRecord } from '#lib/server/repositories/tags';
 	import type { ChecklistItemRecord } from '#lib/server/repositories/tasks';
@@ -75,10 +76,14 @@
 	let quickAddInput: HTMLInputElement | undefined = $state();
 	let quickAddOpen = $state(false);
 	let draft = $state('');
+	let dismissedDueText = $state<string | null>(null);
 	let captureError = $state<string | null>(null);
 	let saving = $state(false);
 	let selectedTaskId = $state<number | null>(null);
 
+	const extractedDraft = $derived(extractInlineTags(draft));
+	const parsedDraft = $derived(parseQuickAddInput(extractedDraft.title, new Date()));
+	const showParsedDue = $derived(parsedDraft.dueDate !== null && dismissedDueText !== draft);
 	const flatTasks = $derived(groups ? groups.flatMap((group) => group.tasks) : tasks);
 	const count = $derived(flatTasks.length);
 	const selectableTasks = $derived([...flatTasks, ...(completedTasks ?? [])]);
@@ -112,6 +117,7 @@
 	function closeQuickAdd() {
 		quickAddOpen = false;
 		draft = '';
+		dismissedDueText = null;
 		captureError = null;
 		void tick().then(() => newTaskButton?.focus());
 	}
@@ -120,6 +126,13 @@
 		if (captureError) {
 			captureError = null;
 		}
+		if (dismissedDueText !== null) {
+			dismissedDueText = null;
+		}
+	}
+
+	function removeParsedDue() {
+		dismissedDueText = draft;
 	}
 
 	function handleKeydown(event: KeyboardEvent) {
@@ -138,8 +151,11 @@
 	async function captureTask() {
 		if (saving) return;
 
-		const parsed = parseQuickAddInput(draft);
-		const validation = validateTaskTitle(parsed.title);
+		const extracted = extractInlineTags(draft);
+		const parsed = parseQuickAddInput(extracted.title, new Date());
+		const useParsedDue = parsed.dueDate !== null && dismissedDueText !== draft;
+		const rawTitle = useParsedDue ? parsed.title : extracted.title;
+		const validation = validateTaskTitle(rawTitle);
 		if (!validation.ok) {
 			captureError = validation.message;
 			return;
@@ -147,12 +163,21 @@
 
 		saving = true;
 		try {
-			const body: { title: string; dueDate?: string; tagNames?: string[] } = { title: draft };
-			if (current === 'today' && quickAddDueDate) {
+			const body: {
+				title: string;
+				dueDate?: string;
+				dueTime?: string;
+				tagNames?: string[];
+			} = { title: validation.title };
+			if (useParsedDue && parsed.dueDate) {
+				body.dueDate = parsed.dueDate;
+				if (parsed.dueTime) body.dueTime = parsed.dueTime;
+			} else if (current === 'today' && quickAddDueDate) {
 				body.dueDate = quickAddDueDate;
 			}
-			if (contextTagName) {
-				body.tagNames = [contextTagName];
+			const tagNames = [...(contextTagName ? [contextTagName] : []), ...extracted.tags];
+			if (tagNames.length > 0) {
+				body.tagNames = tagNames;
 			}
 			const response = await fetch('/api/tasks', {
 				method: 'POST',
@@ -171,6 +196,7 @@
 			}
 
 			draft = '';
+			dismissedDueText = null;
 			captureError = null;
 			await invalidateAll();
 			await tick();
@@ -246,10 +272,13 @@
 			bind:input={quickAddInput}
 			error={captureError}
 			{saving}
-			defaultLabel={quickAddDefaultLabel}
+			defaultLabel={showParsedDue ? null : quickAddDefaultLabel}
+			parsedDueDate={showParsedDue ? parsedDraft.dueDate : null}
+			parsedDueTime={showParsedDue ? parsedDraft.dueTime : null}
 			onSubmit={() => void captureTask()}
 			onClose={closeQuickAdd}
 			onDraftChange={clearCaptureError}
+			onRemoveParsedDue={removeParsedDue}
 		/>
 	</section>
 
