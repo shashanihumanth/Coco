@@ -1,14 +1,27 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { Menu } from '@lucide/svelte';
+	import { invalidateAll } from '$app/navigation';
+	import { Menu, Plus } from '@lucide/svelte';
 	import AppSidebar from '#lib/components/AppSidebar.svelte';
 	import DetailsPanel from '#lib/components/DetailsPanel.svelte';
 	import EmptyInbox from '#lib/components/EmptyInbox.svelte';
+	import QuickAdd from '#lib/components/QuickAdd.svelte';
+	import { validateTaskTitle } from '#lib/domain/task-title';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
 	let sidebarOpen = $state(false);
 	let menuButton: HTMLButtonElement | undefined = $state();
+	let newTaskButton: HTMLButtonElement | undefined = $state();
+	let quickAddInput: HTMLInputElement | undefined = $state();
+
+	let quickAddOpen = $state(false);
+	let draft = $state('');
+	let captureError = $state<string | null>(null);
+	let saving = $state(false);
+	let selectedTaskId = $state<number | null>(null);
+
+	const selectedTask = $derived(data.inbox.find((task) => task.id === selectedTaskId) ?? null);
 
 	async function closeSidebar() {
 		sidebarOpen = false;
@@ -18,10 +31,92 @@
 		}
 	}
 
+	function isTypingTarget(target: EventTarget | null): boolean {
+		const element = target as HTMLElement | null;
+		if (!element || typeof element.tagName !== 'string') return false;
+		return (
+			element.tagName === 'INPUT' ||
+			element.tagName === 'TEXTAREA' ||
+			element.tagName === 'SELECT' ||
+			element.isContentEditable
+		);
+	}
+
+	function openQuickAdd() {
+		quickAddOpen = true;
+		captureError = null;
+		void tick().then(() => quickAddInput?.focus());
+	}
+
+	function closeQuickAdd() {
+		quickAddOpen = false;
+		draft = '';
+		captureError = null;
+		void tick().then(() => newTaskButton?.focus());
+	}
+
+	function clearCaptureError() {
+		if (captureError) {
+			captureError = null;
+		}
+	}
+
 	function handleKeydown(event: KeyboardEvent) {
+		if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+
+		// Shortcuts never fire while the owner is typing in a field.
+		if (isTypingTarget(event.target)) return;
+
 		if (event.key === 'Escape' && sidebarOpen) {
 			event.preventDefault();
 			void closeSidebar();
+			return;
+		}
+
+		if ((event.key === 'n' || event.key === 'N') && !event.repeat) {
+			event.preventDefault();
+			openQuickAdd();
+		} else if (event.key === 'Escape' && quickAddOpen) {
+			event.preventDefault();
+			closeQuickAdd();
+		}
+	}
+
+	async function captureTask() {
+		if (saving) return;
+
+		const validation = validateTaskTitle(draft);
+		if (!validation.ok) {
+			captureError = validation.message;
+			return;
+		}
+
+		saving = true;
+		try {
+			const response = await fetch('/api/tasks', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ title: validation.title })
+			});
+			const payload = await response.json();
+
+			if (!response.ok) {
+				captureError =
+					payload?.error?.fields?.title ??
+					payload?.error?.message ??
+					'Coco could not save that Task.';
+				return;
+			}
+
+			draft = '';
+			captureError = null;
+			await invalidateAll();
+			await tick();
+			quickAddInput?.focus();
+		} catch {
+			captureError = 'Coco could not reach the server. Try again.';
+		} finally {
+			saving = false;
 		}
 	}
 
@@ -72,19 +167,58 @@
 				</button>
 				<h1 class="view-title">Inbox</h1>
 			</div>
-			<p class="view-count" aria-label={`${data.inbox.length} open Tasks`}>
-				{data.inbox.length} open
-			</p>
+			<div class="topbar-right">
+				<p class="view-count" aria-label={`${data.inbox.length} open Tasks`}>
+					{data.inbox.length} open
+				</p>
+				<button
+					bind:this={newTaskButton}
+					type="button"
+					class="new-task-button"
+					aria-label="New Task"
+					aria-expanded={quickAddOpen}
+					aria-controls="quick-add"
+					onclick={openQuickAdd}
+				>
+					<Plus size={18} aria-hidden="true" />
+					<span class="new-task-label">New Task</span>
+					<kbd class="keycap new-task-key">n</kbd>
+				</button>
+			</div>
 		</header>
 
 		<main id="main-content" class="main-content" tabindex="-1">
+			<section
+				id="quick-add"
+				class="quick-add-region"
+				aria-label="Capture a Task"
+				hidden={!quickAddOpen}
+			>
+				<QuickAdd
+					bind:title={draft}
+					bind:input={quickAddInput}
+					error={captureError}
+					{saving}
+					onSubmit={() => void captureTask()}
+					onClose={closeQuickAdd}
+					onDraftChange={clearCaptureError}
+				/>
+			</section>
+
 			{#if data.inbox.length === 0}
 				<EmptyInbox />
 			{:else}
 				<ul class="task-list" aria-label="Inbox Tasks">
 					{#each data.inbox as task (task.id)}
-						<li class="task-row">
-							<span class="task-title">{task.title}</span>
+						<li>
+							<button
+								type="button"
+								class="task-row"
+								class:is-selected={selectedTaskId === task.id}
+								onclick={() => (selectedTaskId = task.id)}
+							>
+								<span class="task-title">{task.title}</span>
+							</button>
 						</li>
 					{/each}
 				</ul>
@@ -92,7 +226,7 @@
 		</main>
 	</div>
 
-	<DetailsPanel />
+	<DetailsPanel task={selectedTask} />
 </div>
 
 <style>
@@ -151,6 +285,13 @@
 		min-width: 0;
 	}
 
+	.topbar-right {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		flex-shrink: 0;
+	}
+
 	.menu-button {
 		display: none;
 		align-items: center;
@@ -195,10 +336,41 @@
 		white-space: nowrap;
 	}
 
+	.new-task-button {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		height: 40px;
+		padding: 0 12px;
+		border: 1px solid var(--terracotta);
+		border-radius: 8px;
+		background-color: var(--terracotta);
+		color: var(--terracotta-ink);
+		font-size: 0.9375rem;
+		font-weight: 600;
+		line-height: 1;
+		transition:
+			background-color var(--motion-fast) var(--ease-out),
+			border-color var(--motion-fast) var(--ease-out);
+	}
+
+	.new-task-button:hover {
+		background-color: var(--terracotta-deep);
+		border-color: var(--terracotta-deep);
+	}
+
+	.new-task-key {
+		border-color: color-mix(in srgb, var(--terracotta-ink) 35%, transparent);
+		background-color: color-mix(in srgb, var(--terracotta-ink) 12%, transparent);
+		box-shadow: none;
+		color: var(--terracotta-ink);
+	}
+
 	.main-content {
 		display: flex;
 		flex: 1;
 		flex-direction: column;
+		gap: 24px;
 		min-height: 0;
 		padding: 32px 24px;
 		overflow-y: auto;
@@ -206,6 +378,16 @@
 
 	.main-content:focus {
 		outline: none;
+	}
+
+	.quick-add-region {
+		width: 100%;
+		max-width: 720px;
+		margin: 0 auto;
+	}
+
+	.quick-add-region[hidden] {
+		display: none;
 	}
 
 	.task-list {
@@ -217,9 +399,23 @@
 	.task-row {
 		display: flex;
 		align-items: center;
+		width: 100%;
 		height: var(--row-height);
-		padding: 0 4px;
+		padding: 0 8px;
+		border: 0;
 		border-bottom: 1px solid var(--rule);
+		border-radius: var(--radius-xs, 5px);
+		background-color: transparent;
+		text-align: left;
+		transition: background-color var(--motion-fast) var(--ease-out);
+	}
+
+	.task-row:hover {
+		background-color: var(--paper-raised);
+	}
+
+	.task-row.is-selected {
+		background-color: var(--terracotta-soft);
 	}
 
 	.task-title {
@@ -264,6 +460,17 @@
 
 		.main-content {
 			padding: 24px 16px;
+		}
+
+		.new-task-label,
+		.new-task-key {
+			display: none;
+		}
+
+		.new-task-button {
+			width: 40px;
+			padding: 0;
+			justify-content: center;
 		}
 	}
 </style>

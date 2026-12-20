@@ -1,16 +1,30 @@
 <script lang="ts">
 	import { PanelRight } from '@lucide/svelte';
+
+	interface SelectedTask {
+		id: number;
+		title: string;
+	}
+
+	let { task = null }: { task?: SelectedTask | null } = $props();
 </script>
 
 <aside class="detail-panel" aria-label="Task details">
 	<div class="detail-header">
 		<span class="detail-label">Details</span>
 	</div>
-	<div class="detail-empty">
-		<PanelRight size={22} aria-hidden="true" />
-		<h2 class="detail-title">Nothing selected</h2>
-		<p class="detail-copy">Select a Task to open its Note, Checklist and due date here.</p>
-	</div>
+	{#if task}
+		<div class="detail-selected">
+			<h2 class="detail-title">{task.title}</h2>
+			<p class="detail-copy">An open Task in the Inbox.</p>
+		</div>
+	{:else}
+		<div class="detail-empty">
+			<PanelRight size={22} aria-hidden="true" />
+			<h2 class="detail-title">Nothing selected</h2>
+			<p class="detail-copy">Select a Task to open its Note, Checklist and due date here.</p>
+		</div>
+	{/if}
 </aside>
 
 <style>
@@ -40,7 +54,8 @@
 		letter-spacing: 0.01em;
 	}
 
-	.detail-empty {
+	.detail-empty,
+	.detail-selected {
 		display: flex;
 		flex: 1;
 		flex-direction: column;

@@ -1,0 +1,62 @@
+import { json } from '@sveltejs/kit';
+import { getDatabase } from '#lib/server/db';
+import { createInboxTask } from '#lib/server/repositories/tasks';
+import { createTaskSchema } from '#lib/server/schemas/tasks';
+import type { RequestHandler } from './$types';
+
+interface ApiError {
+	ok: false;
+	error: {
+		message: string;
+		fields: Record<string, string>;
+	};
+}
+
+/**
+ * Capture a Task into the Inbox.
+ *
+ * Returns the captured Task on success, or a structured field-level error the
+ * client can show inline.
+ */
+export const POST: RequestHandler = async ({ request }) => {
+	let body: unknown;
+	try {
+		body = await request.json();
+	} catch {
+		return json(
+			{
+				ok: false,
+				error: {
+					message: 'Send a JSON body with a Task title.',
+					fields: {}
+				}
+			} satisfies ApiError,
+			{ status: 400 }
+		);
+	}
+
+	const parsed = createTaskSchema.safeParse(body);
+	if (!parsed.success) {
+		const fields: Record<string, string> = {};
+		for (const issue of parsed.error.issues) {
+			const field = issue.path.length > 0 ? String(issue.path[0]) : 'title';
+			fields[field] ??= issue.message;
+		}
+
+		return json(
+			{
+				ok: false,
+				error: {
+					message: fields.title ?? 'The Task could not be saved.',
+					fields
+				}
+			} satisfies ApiError,
+			{ status: 400 }
+		);
+	}
+
+	const { db } = getDatabase();
+	const task = createInboxTask(db, { title: parsed.data.title });
+
+	return json({ ok: true, task }, { status: 201 });
+};

@@ -4,8 +4,9 @@ Coco is a local-first, single-user to-do app for tracking your work life on your
 
 ## What it does
 
-Coco currently runs as a local web app with a styled three-pane shell and an empty Inbox. Task capture, Projects, Areas, Tags and the other views are not implemented yet.
+Coco currently runs as a local web app with a styled three-pane shell and an Inbox you can capture Tasks into. Projects, Areas, Tags and the other views are not implemented yet.
 
+- Captures Tasks into the Inbox: press `n` or use the **New Task** button, type a title, press Enter to save, and Esc to close. Quick-add stays open so you can capture several Tasks in a row.
 - Serves the built app on `127.0.0.1` only, in one Node process, and opens your browser.
 - Stores its SQLite database in your operating system's application-data directory, outside the repository.
 - Applies pending Drizzle migrations when it starts and exits with a clear error if the database or port is unavailable.
